@@ -938,7 +938,7 @@ def _inject_asset():
 
 @app.route("/favicon.ico")
 def favicon():
-    return redirect(url_for("static", filename="logo.svg"), code=301)
+    return redirect(url_for("static", filename="logo.svg", v=_asset_version("logo.svg")), code=302)
 
 
 # --- Hilo Ligero Opcional (Autonomía Secundaria en Vivo) ---
