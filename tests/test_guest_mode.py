@@ -18,7 +18,8 @@ config.DB_PATH = os.environ["VUELOS_DB_PATH"]
 config.ENABLE_BACKGROUND_THREAD = False
 import app as app_module  # noqa: E402
 import notifier  # noqa: E402
-from database import get_connection, init_db  # noqa: E402
+import scheduler_task  # noqa: E402
+from database import create_user, get_connection, init_db  # noqa: E402
 
 TOKEN = "tok" * 10
 FAKE_OFFERS = [
@@ -58,6 +59,8 @@ class GuestModeTest(unittest.TestCase):
         html = r.get_data(as_text=True)
         self.assertIn('id="create-search-form"', html)
         self.assertIn("Busca una ruta para ver los precios más bajos", html)
+        self.assertIn("Fecha exacta", html)
+        self.assertIn("Todo el mes", html)
         self.assertIn("Iniciar sesión", html)
         self.assertNotIn("Bogotá, Colombia (BOG)\" />", html)
         self.assertNotIn("Activar seguimiento", html)
@@ -74,9 +77,14 @@ class GuestModeTest(unittest.TestCase):
         self.assertEqual(html.count('class="gx-card"'), 4)
         self.assertIn("$150.000", html)
         self.assertNotIn("$400.000", html)
-        self.assertIn("Reservar", html)
-        self.assertIn("Crea una cuenta", html)
+        self.assertIn("Comprar", html)
+        self.assertIn("Crear cuenta para seguir este precio", html)
+        self.assertIn("código de invitación", html)
         self.assertNotIn("Activar seguimiento", html)
+        self.assertNotIn("Seguir precio", html)
+        stored = self._session().get("guest_preview") or {}
+        self.assertNotIn("monthly", stored)
+        self.assertNotIn("offers", stored)
         de.assert_not_called()
         self.assertEqual(_counts(), before)
         for chip in ['data-portal-filter="kayak"', 'data-portal-filter="skyscanner"', 'data-portal-filter="booking"',
@@ -122,6 +130,143 @@ class GuestModeTest(unittest.TestCase):
                 self.assertIn("/login", r.headers["Location"], path)
         self.assertEqual(self.client.get("/tareas/revisar").status_code, 404)
         self.assertEqual(_counts(), before)
+
+
+    def _month_offer(self, day, price, link):
+        when = datetime.now() + timedelta(days=40)
+        flight_date = when.strftime("%Y-%m-") + f"{day:02d}"
+        return {
+            "flight_date": flight_date, "day_number": day, "weekday_name": "Mar",
+            "price": float(price), "currency": "COP", "is_direct": True, "stops_count": 0,
+            "layover_info": "Directo (sin escalas)", "provider_id": "google_flights",
+            "provider_name": "Google Flights", "airline": "Wingo", "deep_link": link,
+        }
+
+    def test_guest_month_reuses_one_calendar_and_does_not_track(self):
+        cheap = self._month_offer(8, 90000, "https://example.com/otro-dia")
+        exact = self._month_offer(20, 180000, "https://example.com/dia")
+        month_label = (datetime.now() + timedelta(days=40)).strftime("%m-%Y")
+        before = _counts()
+        with mock.patch.object(app_module, "search_flights_for_date") as date_search, \
+             mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[cheap, exact]) as month_search, \
+             mock.patch.object(notifier, "deliver_email") as mail:
+            r = self.client.post("/searches/preview", data={
+                "csrf_token": TOKEN, "origin": "Bogotá, Colombia (BOG)", "destination": "Cali, Colombia (CLO)",
+                "view_mode": "month", "travel_date": "", "travel_month": month_label, "stop_filter": "all",
+            })
+            self.assertEqual(r.status_code, 302)
+            html = self.client.get("/").get_data(as_text=True)
+        date_search.assert_not_called()
+        month_search.assert_called_once()
+        self.assertEqual(html.count('class="calendar-cell'), 2)
+        self.assertIn("Comprar →", html)
+        self.assertIn("https://example.com/otro-dia", html)
+        self.assertIn("Crear cuenta para seguir este precio", html)
+        self.assertIn("código de invitación", html)
+        self.assertIn("solo informativo", html)
+        self.assertNotIn("Seguir precio", html)
+        self.assertNotIn("Activar seguimiento", html)
+        mail.assert_not_called()
+        self.assertEqual(_counts(), before)
+        stored = self._session()["guest_preview"]
+        self.assertEqual(stored["view_mode"], "month")
+        self.assertEqual(stored["travel_date"], "")
+        self.assertNotIn("monthly", stored)
+
+    def test_guest_date_keeps_cheapest_month_informational(self):
+        cheap = self._month_offer(8, 90000, "https://example.com/barato")
+        with mock.patch.object(app_module, "search_flights_for_date", return_value=list(FAKE_OFFERS)) as date_search, \
+             mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[cheap]) as month_search:
+            self._search()
+            html = self.client.get("/").get_data(as_text=True)
+        date_search.assert_called_once()
+        month_search.assert_called_once()
+        self.assertIn("Mejor precio de la fecha elegida", html)
+        self.assertIn("Día más barato del mes", html)
+        self.assertIn("solo informativo", html)
+        self.assertIn("$150.000", html)
+        self.assertNotIn("https://example.com/barato", html)
+
+
+class LoggedInPreviewTest(unittest.TestCase):
+    def setUp(self):
+        init_db(config.DB_PATH)
+        app_module.rate_limiter.reset()
+        app_module.search_jobs.reset()
+        name = "u" + self._testMethodName[-20:]
+        self.user = create_user(name, f"{name}@example.com", "clave-larga-1", db_path=config.DB_PATH)
+        self.client = app_module.app.test_client()
+        with self.client.session_transaction() as s:
+            s["_csrf_token"] = TOKEN
+            s["user_id"] = self.user["id"]
+            s["username"] = self.user["username"]
+        self.date = (datetime.now() + timedelta(days=21)).strftime("%d-%m-%Y")
+        self.iso = (datetime.now() + timedelta(days=21)).strftime("%Y-%m-%d")
+
+    def test_preview_shows_buy_and_follow_without_saving(self):
+        before = _counts()
+        offers = [dict(FAKE_OFFERS[1], flight_date=self.iso)]
+        with mock.patch.object(app_module, "search_flights_for_date", return_value=offers), \
+             mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[]), \
+             mock.patch.object(notifier, "deliver_email") as mail:
+            r = self.client.post("/searches/preview", data={
+                "csrf_token": TOKEN, "origin": "Bogotá, Colombia (BOG)", "destination": "Cali, Colombia (CLO)",
+                "view_mode": "date", "travel_date": self.date, "travel_month": "", "stop_filter": "direct",
+                "tracking_days": "15",
+            })
+            self.assertEqual(r.status_code, 302)
+            html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Comprar →", html)
+        self.assertIn('href="https://example.com/Wingo"', html)
+        self.assertIn("Seguir precio", html)
+        self.assertIn('action="/searches/create"', html)
+        self.assertNotIn("Activar seguimiento", html)
+        mail.assert_not_called()
+        self.assertEqual(_counts(), before)
+        stored = None
+        with self.client.session_transaction() as s:
+            stored = s.get("search_preview")
+        self.assertNotIn("monthly", stored)
+        self.assertNotIn("offers", stored)
+
+    def test_follow_tracks_exact_date_not_cheaper_month_day(self):
+        exact = {
+            "provider_id": "google_flights", "provider_name": "Google Flights",
+            "flight_date": self.iso, "price": 400000.0, "currency": "COP", "is_direct": True,
+            "stops_count": 0, "layover_info": "Directo (sin escalas)", "airline": "Wingo",
+            "departure_time": "08:00", "arrival_time": "09:10", "duration": "1h 10m",
+            "deep_link": "https://example.com/exacta",
+        }
+        other = (datetime.now() + timedelta(days=28)).strftime("%Y-%m-%d")
+        cheap = {
+            "flight_date": other, "day_number": 8, "weekday_name": "Mar", "price": 90000.0,
+            "currency": "COP", "is_direct": True, "stops_count": 0, "layover_info": "Directo",
+            "provider_id": "google_flights", "provider_name": "Google Flights", "airline": "LATAM",
+            "deep_link": "https://example.com/otro-dia",
+        }
+        with mock.patch.object(scheduler_task, "search_flights_for_date", return_value=[exact]), \
+             mock.patch.object(scheduler_task, "generate_monthly_calendar_offers", return_value=[cheap, dict(cheap, flight_date=self.iso, price=400000.0, deep_link="https://example.com/exacta")]), \
+             mock.patch.object(notifier, "deliver_email", return_value=False) as mail:
+            r = self.client.post("/searches/create", data={
+                "csrf_token": TOKEN, "view_mode": "date",
+                "origin": "Bogotá, Colombia (BOG)", "destination": "Cali, Colombia (CLO)",
+                "travel_date": self.iso, "travel_month": "", "stop_filter": "direct", "tracking_days": "15",
+            })
+        self.assertEqual(r.status_code, 302)
+        conn = get_connection(config.DB_PATH)
+        try:
+            search = dict(conn.execute("SELECT * FROM searches WHERE user_id = ?", (self.user["id"],)).fetchone())
+            alerts = [dict(a) for a in conn.execute("SELECT * FROM alerts WHERE user_id = ?", (self.user["id"],))]
+        finally:
+            conn.close()
+        self.assertEqual(search["travel_date"], self.iso)
+        self.assertEqual(search["best_flight_date"], self.iso)
+        self.assertEqual(search["best_price"], 400000.0)
+        self.assertEqual(search["best_url"], "https://example.com/exacta")
+        self.assertTrue(alerts)
+        self.assertTrue(all(a["flight_date"] == self.iso for a in alerts))
+        self.assertTrue(all("otro-dia" not in (a["deep_link"] or "") for a in alerts))
+        mail.assert_called()
 
 
 if __name__ == "__main__":

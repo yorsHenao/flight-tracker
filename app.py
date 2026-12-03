@@ -49,6 +49,8 @@ from security import (
     validate_password,
     validate_new_password,
     validate_date_and_month,
+    validate_travel_month,
+    validate_view_mode,
     validate_tracking_days,
     validate_stop_filter,
     validate_target_price,
@@ -345,11 +347,22 @@ def dashboard():
     )
 
 
-def _validate_search_input(data, guest: bool = False) -> dict:
+def _validate_search_input(data, guest: bool = False, require_exact_date: bool = False) -> dict:
     """Valida y resuelve los datos de una ruta en el servidor (nunca confía en el cliente)."""
     origin_clean = validate_location(data.get("origin", ""), "Ciudad o país de salida")
     dest_clean = validate_location(data.get("destination", ""), "Ciudad o país de destino")
-    travel_date, travel_month = validate_date_and_month(data.get("travel_date", ""), data.get("travel_month", ""))
+    view_mode = validate_view_mode(data.get("view_mode", "date"))
+    if require_exact_date:
+        if not str(data.get("travel_date") or "").strip():
+            raise ValidationError("Para seguir un precio elige un día concreto.")
+        view_mode = "date"
+        travel_date, travel_month = validate_date_and_month(data.get("travel_date", ""), data.get("travel_month", ""))
+    elif view_mode == "month":
+        # El mes solo se muestra. No se finge un día 15 para vigilarlo.
+        travel_date = ""
+        travel_month = validate_travel_month(data.get("travel_month", ""))
+    else:
+        travel_date, travel_month = validate_date_and_month(data.get("travel_date", ""), data.get("travel_month", ""))
     stop_filter = validate_stop_filter(data.get("stop_filter", "all"))
     tracking_days = validate_tracking_days(data.get("tracking_days", config.DEFAULT_TRACKING_DAYS))
     if guest:
@@ -367,17 +380,24 @@ def _validate_search_input(data, guest: bool = False) -> dict:
     if orig["primary"] == dest["primary"]:
         raise ValidationError("El origen y el destino deben ser diferentes.")
     return {"orig": orig, "dest": dest, "travel_date": travel_date, "travel_month": travel_month,
-            "stop_filter": stop_filter, "tracking_days": tracking_days, "notify_email": notify_email,
-            "target_price": target_price}
+            "view_mode": view_mode, "stop_filter": stop_filter, "tracking_days": tracking_days,
+            "notify_email": notify_email, "target_price": target_price}
 
 
 def _build_preview(p: dict, set_step=None) -> dict | None:
-    """Consulta precios para la vista previa, sin guardar nada ni enviar correos."""
+    """Consulta precios para la vista previa, sin guardar nada ni enviar correos.
+
+    El calendario del mes se pide una sola vez y viaja en la caché del trabajo,
+    no en la sesión. En modo mes no se añade una búsqueda extra del día 15.
+    """
+    view_mode = p.get("view_mode") or "date"
     try:
-        date_offers = search_flights_for_date(
-            origin_input=p["origin_label"], destination_input=p["destination_label"],
-            flight_date=p["travel_date"], stop_filter=p["stop_filter"], jitter_seed="preview",
-        )
+        date_offers: list = []
+        if view_mode != "month" and p.get("travel_date"):
+            date_offers = search_flights_for_date(
+                origin_input=p["origin_label"], destination_input=p["destination_label"],
+                flight_date=p["travel_date"], stop_filter=p["stop_filter"], jitter_seed="preview",
+            )
         if set_step:
             set_step(3)
         monthly = generate_monthly_calendar_offers(
@@ -389,7 +409,8 @@ def _build_preview(p: dict, set_step=None) -> dict | None:
     date_offers = sorted(date_offers, key=lambda o: o["price"])
     cheapest_day = min(monthly, key=lambda o: o["price"]) if monthly else None
     return dict(p, offers=date_offers[:MAX_PRICE_CARDS], total=len(date_offers),
-                best=date_offers[0] if date_offers else None, cheapest_day=cheapest_day)
+                best=date_offers[0] if date_offers else None, cheapest_day=cheapest_day,
+                monthly=monthly, view_mode=view_mode)
 
 
 # Espera corta dentro de la petición: si el resultado está listo (caché) se muestra
@@ -439,7 +460,7 @@ def _resolve_preview(session_key: str):
     if cached.get("invalid"):
         session.pop(session_key, None)
         return None, None
-    return dict(cached, **{k: v for k, v in p.items() if k in ("tracking_days", "target_price")}), None
+    return dict(cached, **{k: v for k, v in p.items() if k in ("tracking_days", "target_price", "view_mode")}), None
 
 
 @app.route("/searches/jobs/<job_id>", methods=["GET"])
@@ -472,6 +493,7 @@ def preview_search():
         "origin_label": v["orig"]["label"], "origin_iata": v["orig"]["primary"],
         "destination_label": v["dest"]["label"], "destination_iata": v["dest"]["primary"],
         "travel_date": v["travel_date"], "travel_month": v["travel_month"],
+        "view_mode": v["view_mode"],
         "stop_filter": v["stop_filter"], "tracking_days": v["tracking_days"],
         "target_price": v["target_price"],
     }
@@ -494,6 +516,7 @@ def _guest_preview_search(client_ip: str):
         "origin_label": v["orig"]["label"], "origin_iata": v["orig"]["primary"],
         "destination_label": v["dest"]["label"], "destination_iata": v["dest"]["primary"],
         "travel_date": v["travel_date"], "travel_month": v["travel_month"],
+        "view_mode": v["view_mode"],
         "stop_filter": v["stop_filter"],
     }
     return _after_preview_submit("guest_preview")
@@ -547,7 +570,7 @@ def add_search():
 
     data = request.get_json(silent=True) if request.is_json else request.form
     try:
-        v = _validate_search_input(data or {})
+        v = _validate_search_input(data or {}, require_exact_date=True)
     except (ValidationError, LocationNotFound) as exc:
         if _wants_json():
             return jsonify({"ok": False, "error": str(exc)}), 400

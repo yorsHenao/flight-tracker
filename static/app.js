@@ -405,6 +405,54 @@
     setInterval(tick, 1000);
   }
   var form = document.getElementById("create-search-form");
+  (function () {
+    if (!form) return;
+    var mode = document.getElementById("view_mode");
+    var dateSeg = form.querySelector("[data-date-seg]");
+    var monthSeg = form.querySelector("[data-month-seg]");
+    var dateInput = document.getElementById("travel_date");
+    var monthHidden = document.getElementById("travel_month");
+    var monthVisible = document.getElementById("month_visible");
+    var hint = document.getElementById("mode-hint");
+    var buttons = form.querySelectorAll("[data-view-mode]");
+    if (!mode || !dateSeg || !monthSeg || !dateInput) return;
+    function pad2(n) { return (n < 10 ? "0" : "") + n; }
+    function syncMonth() {
+      var v = (monthVisible && monthVisible.value || "").trim();
+      var m = v.match(/^(\d{2})[-/](\d{4})$/);
+      if (m) monthHidden.value = m[2] + "-" + m[1];
+      else if (/^\d{4}-\d{2}$/.test(v)) monthHidden.value = v;
+    }
+    function apply(which) {
+      var month = which === "month";
+      mode.value = month ? "month" : "date";
+      dateSeg.hidden = month;
+      monthSeg.hidden = !month;
+      dateInput.required = !month;
+      if (monthVisible) monthVisible.required = month;
+      buttons.forEach(function (b) { b.classList.toggle("is-on", b.getAttribute("data-view-mode") === mode.value); });
+      if (hint) hint.textContent = month
+        ? "Verás el precio más bajo de cada día. Comprar abre esa fecha; seguir el precio pide cuenta."
+        : "Verás los vuelos de ese día y, aparte, cuál es el día más barato del mes.";
+      if (month && monthVisible && !monthVisible.value) {
+        if (monthHidden.value && /^\d{4}-\d{2}$/.test(monthHidden.value)) {
+          monthVisible.value = monthHidden.value.slice(5) + "-" + monthHidden.value.slice(0, 4);
+        } else {
+          var now = new Date();
+          monthVisible.value = pad2(now.getMonth() + 1) + "-" + now.getFullYear();
+        }
+        syncMonth();
+      }
+    }
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () { apply(b.getAttribute("data-view-mode")); });
+    });
+    if (monthVisible) monthVisible.addEventListener("input", syncMonth);
+    form.addEventListener("submit", function () {
+      if (mode.value === "month") { syncMonth(); dateInput.value = ""; }
+    });
+    apply(mode.value || "date");
+  })();
   if (form) form.addEventListener("submit", function () {
     var o = form.querySelector('[name="origin"]'), d = form.querySelector('[name="destination"]');
     show(iata(o && o.value), iata(d && d.value));

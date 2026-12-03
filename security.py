@@ -200,6 +200,38 @@ def validate_date_and_month(travel_date: str, travel_month: str) -> tuple[str, s
     return t_date, t_month
 
 
+def validate_view_mode(value: str) -> str:
+    """'date' (fecha exacta) o 'month' (todo el mes). Si no viene, se asume la fecha."""
+    cleaned = check_no_injection((value or "date"), "Modo de búsqueda").lower()
+    if cleaned not in ("date", "month"):
+        raise ValidationError("Elige una fecha exacta o todo el mes.")
+    return cleaned
+
+
+def validate_travel_month(travel_month: str) -> str:
+    """Mes MM-AAAA o AAAA-MM, actual o futuro. No inventa un día de seguimiento."""
+    import calendar
+    from datetime import date
+
+    t_month = check_no_injection(travel_month or "", "Mes de viaje")
+    if not t_month:
+        raise ValidationError("Elige el mes que quieres ver.")
+    if MONTH_MY_REGEX.match(t_month):
+        m_norm = t_month.replace("/", "-")
+        t_month = f"{m_norm[3:7]}-{m_norm[0:2]}"
+    if not MONTH_REGEX.match(t_month):
+        raise ValidationError("Formato de mes inválido. Usa MM-AAAA o AAAA-MM.")
+    try:
+        year, month = (int(part) for part in t_month.split("-"))
+        datetime(year, month, 1)
+    except ValueError as exc:
+        raise ValidationError("El mes ingresado no es válido.") from exc
+    last = calendar.monthrange(year, month)[1]
+    if date(year, month, last) < datetime.now().date():
+        raise ValidationError("Ese mes ya pasó. Elige el mes actual o uno futuro.")
+    return f"{year:04d}-{month:02d}"
+
+
 def validate_tracking_days(value) -> int:
     """Valida que el límite de días de seguimiento sea un entero entre 1 y 90."""
     cleaned = check_no_injection(str(value or ""), "Días de seguimiento")

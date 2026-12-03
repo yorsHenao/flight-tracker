@@ -104,13 +104,21 @@
 
     <section class="sb-hero" id="nueva-busqueda-card">
       <h2 class="sb-title">¿A dónde vamos?</h2>
-      <p class="sb-lead">{% if user %}Te avisamos por correo cuando el precio baje.{% else %}Compara precios reales de vuelos en Colombia.{% endif %}</p>
+      <p class="sb-lead">{% if user %}Compra cuando quieras. Seguir el precio es opcional y te avisa si baja.{% else %}Compara precios reales. Puedes mirar sin crear cuenta.{% endif %}</p>
 
       {% set bar = preview or (searches[0] if searches else none) %}{% set guest = not user %}
+      {% set mode = preview.view_mode if preview and preview.view_mode == 'month' else 'date' %}
       <form method="POST" action="{{ url_for('preview_search') }}" id="create-search-form" class="sb-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         {% if user %}<input type="hidden" id="notify_email" name="notify_email" value="{{ user.email }}" />{% endif %}
+        <input type="hidden" id="view_mode" name="view_mode" value="{{ mode }}" />
         <input type="hidden" id="travel_month" name="travel_month" value="{{ bar.travel_month if bar else ('' if guest else default_month) }}" />
+
+        <div class="mode-switch" role="group" aria-label="Qué quieres ver">
+          <button type="button" data-view-mode="date" class="{{ 'is-on' if mode == 'date' else '' }}">Fecha exacta</button>
+          <button type="button" data-view-mode="month" class="{{ 'is-on' if mode == 'month' else '' }}">Todo el mes</button>
+        </div>
+        <p class="mode-hint" id="mode-hint">{% if mode == 'month' %}Verás el precio más bajo de cada día. Comprar abre esa fecha; seguir el precio pide cuenta.{% else %}Verás los vuelos de ese día y, aparte, cuál es el día más barato del mes.{% endif %}</p>
 
         <div class="sb-bar">
           <div class="sb-seg sb-city" data-city-seg>
@@ -148,18 +156,27 @@
               </div>
             </div>
           </div>
-          <div class="sb-seg sb-date" data-date-seg>
+          <div class="sb-seg sb-date" data-date-seg {% if mode == 'month' %}hidden{% endif %}>
             <span class="sb-label">Fecha</span>
             <div class="date-input-wrapper" data-datepicker>
-              <input id="travel_date" name="travel_date" type="text" required inputmode="numeric"
+              <input id="travel_date" name="travel_date" type="text" inputmode="numeric"
                      autocomplete="off" pattern="\d{2}[\-\/]\d{2}[\-\/]\d{4}"
                      placeholder="DD-MM-AAAA" aria-label="Fecha de viaje (DD-MM-AAAA)" aria-describedby="travel_date_hint"
-                     value="{{ bar.travel_date|fecha if bar else ('' if guest else default_date) }}" />
+                     value="{{ bar.travel_date|fecha if bar and bar.travel_date else ('' if guest or mode == 'month' else default_date) }}" />
               <button type="button" class="dp-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir calendario">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
               </button>
             </div>
             <span class="sb-small" data-weekday></span>
+          </div>
+          <div class="sb-seg sb-date" data-month-seg {% if mode != 'month' %}hidden{% endif %}>
+            <span class="sb-label">Mes</span>
+            <div class="date-input-wrapper">
+              <input id="month_visible" type="text" inputmode="numeric" autocomplete="off"
+                     pattern="\d{2}[\-\/]\d{4}" placeholder="MM-AAAA" aria-label="Mes de viaje (MM-AAAA)"
+                     value="{{ bar.travel_month|mes if bar and bar.travel_month else ('' if guest else default_month|mes) }}" />
+            </div>
+            <span class="sb-small" data-monthname></span>
           </div>
           <button type="submit" class="sb-go" aria-label="Buscar vuelos" data-loading-text="...">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -218,34 +235,87 @@
     {% if guest %}
     {% if preview %}
     <section class="gx-results" id="vista-previa" aria-label="Resultados de la búsqueda">
+      {% if preview.view_mode == 'month' %}
+      <div class="month-head">
+        <div>
+          <h3>Mes {{ preview.travel_month|mes }}</h3>
+          <p class="gx-sub">{{ preview.origin_label|ciudad }} → {{ preview.destination_label|ciudad }} · el calendario no activa alertas</p>
+        </div>
+        {% if preview.cheapest_day %}
+        <div class="cheap-call">
+          <span class="pv-label">Día más barato</span>
+          <strong class="tabular">{{ preview.cheapest_day.price|cop }}</strong>
+          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }} · solo informativo</span>
+          <a href="{{ preview.cheapest_day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar el {{ preview.cheapest_day.flight_date|fecha }} →</a>
+        </div>
+        {% endif %}
+      </div>
+      {% if preview.monthly %}
+      <div class="calendar-grid">
+        {% for day in preview.monthly %}
+        <div class="calendar-cell {{ 'is-cheapest' if preview.cheapest_day and day.price == preview.cheapest_day.price and day.flight_date == preview.cheapest_day.flight_date else '' }}">
+          <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
+          <div class="cell-price tabular">{{ day.price|cop }}</div>
+          <div class="cell-airline">{{ day.airline }}</div>
+          <a href="{{ day.deep_link }}" class="cell-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="gx-empty-msg" role="status">No pudimos consultar precios para ese mes ahora. Intenta de nuevo en unos minutos.</p>
+      {% endif %}
+      {% else %}
       <div class="gx-results-head">
-        <h3>Los precios más bajos</h3>
-        <span class="gx-sub">{{ preview.origin_label|ciudad }} a {{ preview.destination_label|ciudad }} · {{ preview.travel_date|fecha }}</span>
+        <h3>Vuelos del {{ preview.travel_date|fecha }}</h3>
+        <span class="gx-sub">{{ preview.origin_label|ciudad }} a {{ preview.destination_label|ciudad }} · sin seguimiento</span>
       </div>
       {% if preview.offers %}
       <div class="gx-grid">
         {% for o in preview.offers %}
         {% set air_upper = o.airline|upper %}
         {% set air_key = 'latam' if 'LATAM' in air_upper else ('wingo' if 'WINGO' in air_upper else ('jetsmart' if 'JETSMART' in air_upper else ('avianca' if 'AVIANCA' in air_upper else 'other'))) %}
+        {% set card_date = o.flight_date or preview.travel_date %}
         <article class="gx-card" data-flight-card data-airline-key="{{ air_key }}"
                  data-gf-booking="{{ o.deep_link }}"
-                 data-sky-url="{{ build_deep_link('skyscanner', preview.origin_iata, preview.destination_iata, preview.travel_date) }}"
-                 data-kayak-url="{{ build_deep_link('kayak', preview.origin_iata, preview.destination_iata, preview.travel_date) }}"
-                 data-booking-url="{{ build_deep_link('booking', preview.origin_iata, preview.destination_iata, preview.travel_date) }}">
+                 data-sky-url="{{ build_deep_link('skyscanner', preview.origin_iata, preview.destination_iata, card_date) }}"
+                 data-kayak-url="{{ build_deep_link('kayak', preview.origin_iata, preview.destination_iata, card_date) }}"
+                 data-booking-url="{{ build_deep_link('booking', preview.origin_iata, preview.destination_iata, card_date) }}">
           <div class="gx-route"><span>{{ preview.origin_iata }}</span><span class="gx-arrow" aria-hidden="true">→</span><span>{{ preview.destination_iata }}</span></div>
           <div class="gx-price tabular">{{ o.price|cop }}</div>
           <div class="gx-meta">{{ o.airline }} · {{ 'Directo' if o.is_direct else (o.layover_info or 'Con escala') }}{% if o.departure_time %} · {{ o.departure_time }}{% if o.arrival_time %} – {{ o.arrival_time }}{% endif %}{% endif %}</div>
-          <a href="{{ o.deep_link }}" class="gx-book" target="_blank" rel="noopener noreferrer" data-main-buy-btn data-buy-label="Reservar">Reservar</a>
+          <a href="{{ o.deep_link }}" class="gx-book" target="_blank" rel="noopener noreferrer" data-main-buy-btn data-buy-label="Comprar">Comprar</a>
         </article>
         {% endfor %}
       </div>
-      <div class="gx-banner">
-        <p>¿Quieres que te avisemos si baja el precio? Crea una cuenta.</p>
-        <a href="{{ url_for('register') }}" class="gx-btn gx-btn-primary">Crear cuenta</a>
+      <div class="pv-stats">
+        {% if preview.cheapest_day %}
+        <div class="pv-stat">
+          <span class="pv-label">Día más barato del mes</span>
+          <strong class="pv-price">{{ preview.cheapest_day.price|cop }}</strong>
+          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }} · solo informativo</span>
+        </div>
+        {% endif %}
+        {% if preview.best %}
+        <div class="pv-stat pv-stat-main">
+          <span class="pv-label">Mejor precio de la fecha elegida</span>
+          <strong class="pv-price">{{ preview.best.price|cop }}</strong>
+          <span class="pv-sub">{{ preview.travel_date|fecha }} · {{ preview.best.airline }}</span>
+        </div>
+        {% endif %}
       </div>
       {% else %}
       <p class="gx-empty-msg" role="status">No pudimos consultar precios para esa ruta ahora. Intenta de nuevo en unos minutos.</p>
       {% endif %}
+      {% endif %}
+      <div class="gx-banner">
+        <p>Los precios se ven sin cuenta. Para recibir un aviso si bajan:
+          <span class="gx-fine">El registro sigue pidiendo el código de invitación.</span>
+        </p>
+        <div class="gx-banner-actions">
+          <a href="{{ url_for('register') }}" class="gx-btn gx-btn-primary">Crear cuenta para seguir este precio</a>
+          <a href="{{ url_for('login') }}" class="gx-btn gx-btn-ghost">Ya tengo cuenta</a>
+        </div>
+      </div>
     </section>
     {% else %}
     <section class="gx-empty" aria-label="Resultados">
@@ -258,63 +328,95 @@
     {% endif %}
 
     {% if preview and user %}
+    {% macro seguir_precio(flight_date) %}
+    <form method="POST" action="{{ url_for('add_search') }}" class="inline-follow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="view_mode" value="date" />
+      <input type="hidden" name="origin" value="{{ preview.origin_label }}" />
+      <input type="hidden" name="destination" value="{{ preview.destination_label }}" />
+      <input type="hidden" name="travel_date" value="{{ flight_date }}" />
+      <input type="hidden" name="travel_month" value="{{ preview.travel_month }}" />
+      <input type="hidden" name="stop_filter" value="{{ preview.stop_filter }}" />
+      <input type="hidden" name="tracking_days" value="{{ preview.tracking_days }}" />
+      {% if preview.target_price %}<input type="hidden" name="target_price" value="{{ preview.target_price|int }}" />{% endif %}
+      <button type="submit" class="btn-follow">Seguir precio</button>
+    </form>
+    {% endmacro %}
     <section class="pv-card" id="vista-previa" aria-label="Vista previa de la búsqueda">
       <div class="pv-head">
         <span class="pv-kicker">Vista previa · aún no se vigila</span>
-        <span class="pv-date">{{ preview.travel_date|fecha }}</span>
+        <span class="pv-date">{% if preview.view_mode == 'month' %}{{ preview.travel_month|mes }}{% else %}{{ preview.travel_date|fecha }}{% endif %}</span>
       </div>
       <div class="pv-route">
         <div><div class="pv-code">{{ preview.origin_iata }}</div><div class="pv-city">{{ preview.origin_label|ciudad }}</div></div>
         <div class="pv-arrow" aria-hidden="true">→</div>
         <div class="pv-right"><div class="pv-code">{{ preview.destination_iata }}</div><div class="pv-city">{{ preview.destination_label|ciudad }}</div></div>
       </div>
-      {% if preview.best %}
-      <div class="pv-stats">
-        <div class="pv-stat pv-stat-main">
-          <span class="pv-label">Mejor precio ese día</span>
-          <strong class="pv-price">{{ preview.best.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.best.airline }} · {{ 'Directo' if preview.best.is_direct else 'Con escala' }} · {{ preview.best.departure_time }}</span>
-        </div>
-        {% if preview.cheapest_day %}
-        <div class="pv-stat">
-          <span class="pv-label">Día más barato del mes</span>
-          <strong class="pv-price">{{ preview.cheapest_day.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }}</span>
-        </div>
-        {% endif %}
-      </div>
-      <ul class="pv-list">
-        {% for o in preview.offers %}
-        <li class="pv-row">
-          <span class="pv-air">{{ o.airline }}</span>
-          <span class="pv-time tabular">{{ o.departure_time }} – {{ o.arrival_time }}</span>
-          <span class="pv-stops">{{ 'Directo' if o.is_direct else (o.layover_info or 'Con escala') }}</span>
-          <span class="pv-row-price tabular">{{ o.price|cop }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="pv-empty" role="status">No pudimos consultar precios ahora. Lo intentaremos de nuevo. Puedes activar el seguimiento igual y te avisamos cuando haya precios reales.</p>
-      {% endif %}
-      <div class="pv-actions">
-        <form method="POST" action="{{ url_for('add_search') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <input type="hidden" name="origin" value="{{ preview.origin_label }}" />
-          <input type="hidden" name="destination" value="{{ preview.destination_label }}" />
-          <input type="hidden" name="travel_date" value="{{ preview.travel_date }}" />
-          <input type="hidden" name="travel_month" value="{{ preview.travel_month }}" />
-          <input type="hidden" name="stop_filter" value="{{ preview.stop_filter }}" />
-          <input type="hidden" name="tracking_days" value="{{ preview.tracking_days }}" />
-          {% if preview.target_price %}<input type="hidden" name="target_price" value="{{ preview.target_price|int }}" />{% endif %}
-          <button type="submit" class="pv-confirm">Activar seguimiento</button>
-        </form>
-        <form method="POST" action="{{ url_for('discard_preview') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="pv-discard">Descartar</button>
-        </form>
-      </div>
-      <p class="pv-note">Al activar, guardamos la ruta en Mis rutas y te avisamos por correo cuando baje el precio.</p>
+      <p class="pv-note">Comprar abre la reserva y no guarda la ruta. Seguir precio es aparte: ahí sí te avisamos si baja.</p>
+      <form method="POST" action="{{ url_for('discard_preview') }}" class="pv-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="pv-discard">Descartar</button>
+      </form>
     </section>
+    {% if preview.view_mode == 'month' %}
+      {% if preview.monthly %}
+      <div class="calendar-grid">
+        {% for day in preview.monthly %}
+        <div class="calendar-cell {{ 'is-cheapest' if preview.cheapest_day and day.flight_date == preview.cheapest_day.flight_date else '' }}">
+          <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
+          <div class="cell-price tabular">{{ day.price|cop }}</div>
+          <div class="cell-airline">{{ day.airline }}{% if preview.cheapest_day and day.flight_date == preview.cheapest_day.flight_date %} · solo informativo{% endif %}</div>
+          <div class="cell-actions">
+            {{ seguir_precio(day.flight_date) }}
+            <a href="{{ day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="pv-empty" role="status">No pudimos consultar el mes ahora. Intenta de nuevo en unos minutos.</p>
+      {% endif %}
+    {% elif preview.offers %}
+    <div class="stitch-flights-list">
+      {% for o in preview.offers %}
+      {% set air_upper = o.airline|upper %}
+      {% set air_code = 'LA' if 'LATAM' in air_upper else ('W' if 'WINGO' in air_upper else ('JA' if 'JETSMART' in air_upper else ('AV' if 'AVIANCA' in air_upper else (o.airline[:2]|upper)))) %}
+      {% set air_class = 'air-latam' if 'LATAM' in air_upper else ('air-wingo' if 'WINGO' in air_upper else ('air-jetsmart' if 'JETSMART' in air_upper else ('air-avianca' if 'AVIANCA' in air_upper else 'air-default'))) %}
+      <div class="stitch-flight-card {{ 'best-flight-glow' if loop.first else '' }}">
+        <div class="f-card-top">
+          <div class="f-airline-brand">
+            <div class="f-airline-logo {{ air_class }}">{{ air_code }}</div>
+            <div>
+              <div class="f-airline-name">{{ o.airline }}</div>
+              <div class="f-provider-sub">Reserva directa · {{ o.provider_name }}</div>
+            </div>
+          </div>
+          <div class="f-badges">
+            {% if loop.first %}<span class="f-badge f-badge-best">Mejor precio</span>{% endif %}
+            {% if o.is_direct %}<span class="f-badge f-badge-direct">Directo</span>{% else %}<span class="f-badge f-badge-layover">{{ o.layover_info or 'Con escala' }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="f-timeline-row">
+          <div class="f-time-block"><div class="f-hour tabular">{{ o.departure_time }}</div><div class="f-iata">{{ preview.origin_iata }}</div></div>
+          <div class="f-duration-track"><div class="f-duration-text">{{ o.duration or '' }}</div><div class="f-track-line"><span class="f-track-dot"></span></div><div class="f-stops-caption">{{ 'Sin escalas' if o.is_direct else (o.layover_info or 'Con escala') }}</div></div>
+          <div class="f-time-block f-time-right"><div class="f-hour tabular">{{ o.arrival_time }}</div><div class="f-iata">{{ preview.destination_iata }}</div></div>
+        </div>
+        <div class="f-card-footer">
+          <div><div class="f-price-label">TARIFA FINAL</div><div class="f-price-val tabular">{{ o.price|cop }}</div></div>
+          <div class="f-buy-actions">
+            {{ seguir_precio(o.flight_date or preview.travel_date) }}
+            <a href="{{ o.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if preview.cheapest_day %}
+    <p class="pv-note">Día más barato del mes: {{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.price|cop }}. Es solo informativo y no inicia un seguimiento.</p>
+    {% endif %}
+    {% else %}
+    <p class="pv-empty" role="status">No pudimos consultar precios ahora. Lo intentaremos de nuevo.</p>
+    {% endif %}
     {% endif %}
 
     {% if user %}
