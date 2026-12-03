@@ -432,8 +432,8 @@
       if (monthVisible) monthVisible.required = month;
       buttons.forEach(function (b) { b.classList.toggle("is-on", b.getAttribute("data-view-mode") === mode.value); });
       if (hint) hint.textContent = month
-        ? "Verás el precio más bajo de cada día. Comprar abre esa fecha; seguir el precio pide cuenta."
-        : "Verás los vuelos de ese día y, aparte, cuál es el día más barato del mes.";
+        ? "El precio más bajo de cada día."
+        : "Vuelos de ese día y el más barato del mes.";
       if (month && monthVisible && !monthVisible.value) {
         if (monthHidden.value && /^\d{4}-\d{2}$/.test(monthHidden.value)) {
           monthVisible.value = monthHidden.value.slice(5) + "-" + monthHidden.value.slice(0, 4);

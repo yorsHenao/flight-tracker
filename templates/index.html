@@ -118,7 +118,7 @@
           <button type="button" data-view-mode="date" class="{{ 'is-on' if mode == 'date' else '' }}">Fecha exacta</button>
           <button type="button" data-view-mode="month" class="{{ 'is-on' if mode == 'month' else '' }}">Todo el mes</button>
         </div>
-        <p class="mode-hint" id="mode-hint">{% if mode == 'month' %}Verás el precio más bajo de cada día. Comprar abre esa fecha; seguir el precio pide cuenta.{% else %}Verás los vuelos de ese día y, aparte, cuál es el día más barato del mes.{% endif %}</p>
+        <p class="mode-hint" id="mode-hint">{% if mode == 'month' %}El precio más bajo de cada día.{% else %}Vuelos de ese día y el más barato del mes.{% endif %}</p>
 
         <div class="sb-bar">
           <div class="sb-seg sb-city" data-city-seg>
@@ -239,13 +239,13 @@
       <div class="month-head">
         <div>
           <h3>Mes {{ preview.travel_month|mes }}</h3>
-          <p class="gx-sub">{{ preview.origin_label|ciudad }} → {{ preview.destination_label|ciudad }} · el calendario no activa alertas</p>
+          <p class="gx-sub">{{ preview.origin_label|ciudad }} → {{ preview.destination_label|ciudad }}</p>
         </div>
         {% if preview.cheapest_day %}
         <div class="cheap-call">
           <span class="pv-label">Día más barato</span>
           <strong class="tabular">{{ preview.cheapest_day.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }} · solo informativo</span>
+          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }}</span>
           <a href="{{ preview.cheapest_day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar el {{ preview.cheapest_day.flight_date|fecha }} →</a>
         </div>
         {% endif %}
@@ -292,7 +292,7 @@
         <div class="pv-stat">
           <span class="pv-label">Día más barato del mes</span>
           <strong class="pv-price">{{ preview.cheapest_day.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }} · solo informativo</span>
+          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }}</span>
         </div>
         {% endif %}
         {% if preview.best %}
@@ -352,7 +352,7 @@
         <div class="pv-arrow" aria-hidden="true">→</div>
         <div class="pv-right"><div class="pv-code">{{ preview.destination_iata }}</div><div class="pv-city">{{ preview.destination_label|ciudad }}</div></div>
       </div>
-      <p class="pv-note">Comprar abre la reserva y no guarda la ruta. Seguir precio es aparte: ahí sí te avisamos si baja.</p>
+      <p class="pv-note">Compra ahora o sigue el precio y te avisamos si baja.</p>
       <form method="POST" action="{{ url_for('discard_preview') }}" class="pv-actions">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit" class="pv-discard">Descartar</button>
@@ -365,7 +365,7 @@
         <div class="calendar-cell {{ 'is-cheapest' if preview.cheapest_day and day.flight_date == preview.cheapest_day.flight_date else '' }}">
           <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
           <div class="cell-price tabular">{{ day.price|cop }}</div>
-          <div class="cell-airline">{{ day.airline }}{% if preview.cheapest_day and day.flight_date == preview.cheapest_day.flight_date %} · solo informativo{% endif %}</div>
+          <div class="cell-airline">{{ day.airline }}</div>
           <div class="cell-actions">
             {{ seguir_precio(day.flight_date) }}
             <a href="{{ day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
@@ -412,7 +412,7 @@
       {% endfor %}
     </div>
     {% if preview.cheapest_day %}
-    <p class="pv-note">Día más barato del mes: {{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.price|cop }}. Es solo informativo y no inicia un seguimiento.</p>
+    <p class="pv-note">Día más barato del mes: {{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.price|cop }}.</p>
     {% endif %}
     {% else %}
     <p class="pv-empty" role="status">No pudimos consultar precios ahora. Lo intentaremos de nuevo.</p>
