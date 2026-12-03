@@ -36,7 +36,7 @@ class QueueFull(Exception):
 def cache_key(p: dict) -> str:
     return "|".join(str(p.get(k, "")) for k in
                     ("origin_iata", "destination_iata", "origin_label", "destination_label",
-                     "travel_date", "travel_month", "stop_filter"))
+                     "travel_date", "travel_month", "stop_filter", "view_mode"))
 
 
 def get_cached(key: str):
