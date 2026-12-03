@@ -4,9 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Mis Vuelos · Buscador en tiempo real</title>
-  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <script src="{{ asset('theme-init.js') }}"></script>
+  <link rel="icon" type="image/svg+xml" href="{{ asset('logo.svg') }}" />
+  <link rel="stylesheet" href="{{ asset('styles.css') }}" />
+  <style>
+    /* Crítico: .sb-date { display:flex } anula el atributo hidden del navegador.
+       Va en la página para que el modo se vea bien aunque styles.css esté en caché. */
+    .mode-switch { display:inline-flex; padding:4px; margin:0 0 12px; border-radius:999px; background:var(--bg-card, #fff); border:1px solid var(--border-subtle, #E2E8F0); gap:4px; }
+    .mode-switch button { appearance:none; border:0; background:transparent; height:36px; padding:0 16px; border-radius:999px; font:inherit; font-size:14px; font-weight:600; color:var(--text-secondary, #475569); cursor:pointer; }
+    .mode-switch button.is-on { background:var(--accent-primary, #0284C7); color:#fff; }
+    [data-date-seg][hidden], [data-month-seg][hidden] { display:none !important; }
+  </style>
 </head>
 <body>
 
@@ -845,6 +853,6 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ asset('app.js') }}"></script>
 </body>
 </html>

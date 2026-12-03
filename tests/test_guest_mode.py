@@ -61,6 +61,10 @@ class GuestModeTest(unittest.TestCase):
         self.assertIn("Busca una ruta para ver los precios más bajos", html)
         self.assertIn("Fecha exacta", html)
         self.assertIn("Todo el mes", html)
+        self.assertIn("data-month-seg hidden", html.replace("\n", " "))
+        self.assertNotIn("data-date-seg hidden", html.replace("\n", " "))
+        self.assertIn("styles.css?v=", html)
+        self.assertIn("[data-month-seg][hidden]", html)
         self.assertIn("Iniciar sesión", html)
         self.assertNotIn("Bogotá, Colombia (BOG)\" />", html)
         self.assertNotIn("Activar seguimiento", html)
@@ -129,6 +133,11 @@ class GuestModeTest(unittest.TestCase):
             if r.status_code == 302:
                 self.assertIn("/login", r.headers["Location"], path)
         self.assertEqual(self.client.get("/tareas/revisar").status_code, 404)
+        for path in ("/login", "/register"):
+            page = self.client.get(path).get_data(as_text=True)
+            self.assertIn("Buscar vuelos sin cuenta", page, path)
+            self.assertIn('class="lg-brand" href="/"', page, path)
+            self.assertIn('class="lg-brand lg-brand-mobile" href="/"', page, path)
         self.assertEqual(_counts(), before)
 
 
@@ -170,6 +179,9 @@ class GuestModeTest(unittest.TestCase):
         mail.assert_not_called()
         self.assertEqual(_counts(), before)
         stored = self._session()["guest_preview"]
+        flat = html.replace("\n", " ")
+        self.assertIn("data-date-seg hidden", flat)
+        self.assertNotIn("data-month-seg hidden", flat)
         self.assertEqual(stored["view_mode"], "month")
         self.assertEqual(stored["travel_date"], "")
         self.assertNotIn("monthly", stored)
