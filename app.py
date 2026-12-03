@@ -1,4 +1,5 @@
 import hmac
+import os
 import sqlite3
 import threading
 import time
@@ -912,6 +913,27 @@ def send_admin_test_email():
     else:
         flash("No se pudo enviar el correo de prueba. Revisa la configuración SMTP del archivo .env.", "error")
     return redirect(url_for("dashboard"))
+
+
+def _asset_version(filename: str) -> str:
+    """Cambia la URL de cada archivo estático cuando cambia en disco.
+
+    Sin esto, el navegador (y a veces el proxy) reutiliza styles.css y app.js
+    viejos mientras el HTML, que Flask genera en cada petición, ya es el nuevo.
+    """
+    try:
+        stamp = int(os.path.getmtime(os.path.join(app.static_folder, filename)))
+    except OSError:
+        stamp = 1
+    return str(stamp)
+
+
+@app.context_processor
+def _inject_asset():
+    def asset(filename: str) -> str:
+        return url_for("static", filename=filename, v=_asset_version(filename))
+
+    return {"asset": asset}
 
 
 @app.route("/favicon.ico")

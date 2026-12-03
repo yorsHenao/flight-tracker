@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ 'Crear cuenta' if mode == 'register' else 'Iniciar sesión' }} | Mis Vuelos</title>
-  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <script src="{{ asset('theme-init.js') }}"></script>
+  <link rel="icon" type="image/svg+xml" href="{{ asset('logo.svg') }}" />
+  <link rel="stylesheet" href="{{ asset('styles.css') }}" />
 </head>
 <body class="lg-body">
   <main class="lg-shell">
-    <section class="lg-story" aria-hidden="true">
-      <div class="lg-brand"><span class="lg-mark"><svg class="mv-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="15" class="mv-logo-tile"/><path d="M15 20 C 22 22, 26 34, 31 44 C 35 34, 40 26, 47 22" class="mv-logo-path"/><circle cx="49" cy="20" r="5.5" class="mv-logo-dot"/></svg></span><span class="mv-wordmark">Mis Vuelos</span></div>
-      <div class="lg-route" id="lg-route">
+    <section class="lg-story">
+      <a class="lg-brand" href="{{ url_for('dashboard') }}"><span class="lg-mark"><svg class="mv-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="15" class="mv-logo-tile"/><path d="M15 20 C 22 22, 26 34, 31 44 C 35 34, 40 26, 47 22" class="mv-logo-path"/><circle cx="49" cy="20" r="5.5" class="mv-logo-dot"/></svg></span><span class="mv-wordmark">Mis Vuelos</span></a>
+      <div class="lg-route" id="lg-route" aria-hidden="true">
         <div class="lg-city"><span class="lg-iata" data-r="o">BOG</span><span class="lg-cityname" data-r="oc">Bogotá</span></div>
         <svg class="lg-arc" viewBox="0 0 240 70" preserveAspectRatio="none">
           <path d="M4 64 C 70 -10, 170 -10, 236 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 6" stroke-linecap="round"/>
@@ -20,7 +20,7 @@
         </svg>
         <div class="lg-city lg-city-end"><span class="lg-iata" data-r="d">CLO</span><span class="lg-cityname" data-r="dc">Cali</span></div>
       </div>
-      <p class="lg-claim">Vigilamos el precio de tu vuelo cada día y te escribimos cuando baja.</p>
+      <p class="lg-claim" aria-hidden="true">Vigilamos el precio de tu vuelo cada día y te escribimos cuando baja.</p>
     </section>
 
     <section class="lg-panel">
@@ -31,7 +31,7 @@
       </button>
 
       <div class="lg-form-wrap">
-        <div class="lg-brand lg-brand-mobile"><span class="lg-mark"><svg class="mv-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="15" class="mv-logo-tile"/><path d="M15 20 C 22 22, 26 34, 31 44 C 35 34, 40 26, 47 22" class="mv-logo-path"/><circle cx="49" cy="20" r="5.5" class="mv-logo-dot"/></svg></span><span class="mv-wordmark">Mis Vuelos</span></div>
+        <a class="lg-brand lg-brand-mobile" href="{{ url_for('dashboard') }}"><span class="lg-mark"><svg class="mv-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="15" class="mv-logo-tile"/><path d="M15 20 C 22 22, 26 34, 31 44 C 35 34, 40 26, 47 22" class="mv-logo-path"/><circle cx="49" cy="20" r="5.5" class="mv-logo-dot"/></svg></span><span class="mv-wordmark">Mis Vuelos</span></a>
         <h1 class="lg-title">{{ 'Crea tu cuenta' if mode == 'register' else 'Bienvenido de nuevo' }}</h1>
         <p class="lg-sub">{{ 'Necesitas el código de invitación del administrador.' if mode == 'register' else 'Entra para ver tus rutas y alertas de precio.' }}</p>
 
@@ -61,6 +61,7 @@
           <button type="submit" class="lg-submit" data-loading-text="Creando cuenta...">Crear cuenta</button>
         </form>
         <p class="lg-switch">¿Ya tienes cuenta? <a href="{{ url_for('login') }}">Inicia sesión</a></p>
+        <p class="lg-switch"><a href="{{ url_for('dashboard') }}">Buscar vuelos sin cuenta</a></p>
         {% else %}
         <form method="POST" action="{{ url_for('login') }}" class="lg-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -72,10 +73,11 @@
           <button type="submit" class="lg-submit" data-loading-text="Entrando...">Iniciar sesión</button>
         </form>
         <p class="lg-switch">¿No tienes cuenta? <a href="{{ url_for('register') }}">Crea una con tu invitación</a></p>
+        <p class="lg-switch"><a href="{{ url_for('dashboard') }}">Buscar vuelos sin cuenta</a></p>
         {% endif %}
       </div>
     </section>
   </main>
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ asset('app.js') }}"></script>
 </body>
 </html>
