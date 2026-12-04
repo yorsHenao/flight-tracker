@@ -259,7 +259,7 @@
         <div class="cheap-call">
           <span class="pv-label">Día más barato</span>
           <strong class="tabular">{{ preview.cheapest_day.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }}</span>
+          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline|aerolinea }}</span>
           {{ aviso_agencia(preview.cheapest_day.agency_hint) }}
           <a href="{{ preview.cheapest_day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar el {{ preview.cheapest_day.flight_date|fecha }} →</a>
         </div>
@@ -272,7 +272,7 @@
           <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
           <div class="cell-price tabular">{{ day.price|cop }}</div>
           {{ aviso_agencia(day.agency_hint) }}
-          <div class="cell-airline">{{ day.airline }}</div>
+          <div class="cell-airline">{{ day.airline|aerolinea }}</div>
           <a href="{{ day.deep_link }}" class="cell-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
         </div>
         {% endfor %}
@@ -299,7 +299,7 @@
           <div class="gx-route"><span>{{ preview.origin_iata }}</span><span class="gx-arrow" aria-hidden="true">→</span><span>{{ preview.destination_iata }}</span></div>
           <div class="gx-price tabular">{{ o.price|cop }}</div>
           {{ aviso_agencia(o.agency_hint) }}
-          <div class="gx-meta">{{ o.airline }} · {{ 'Directo' if o.is_direct else (o.layover_info or 'Con escala') }}{% if o.departure_time %} · {{ o.departure_time }}{% if o.arrival_time %} – {{ o.arrival_time }}{% endif %}{% endif %}</div>
+          <div class="gx-meta">{{ o.airline|aerolinea }} · {{ 'Directo' if o.is_direct else (o.layover_info or 'Con escala') }}{% if o.departure_time %} · {{ o.departure_time }}{% if o.arrival_time %} – {{ o.arrival_time }}{% endif %}{% endif %}</div>
           <a href="{{ o.deep_link }}" class="gx-book" target="_blank" rel="noopener noreferrer" data-main-buy-btn data-buy-label="Comprar">Comprar</a>
         </article>
         {% endfor %}
@@ -309,7 +309,7 @@
         <div class="pv-stat">
           <span class="pv-label">Día más barato del mes</span>
           <strong class="pv-price">{{ preview.cheapest_day.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }}</span>
+          <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline|aerolinea }}</span>
           {{ aviso_agencia(preview.cheapest_day.agency_hint) }}
         </div>
         {% endif %}
@@ -317,7 +317,7 @@
         <div class="pv-stat pv-stat-main">
           <span class="pv-label">Mejor precio de la fecha elegida</span>
           <strong class="pv-price">{{ preview.best.price|cop }}</strong>
-          <span class="pv-sub">{{ preview.travel_date|fecha }} · {{ preview.best.airline }}</span>
+          <span class="pv-sub">{{ preview.travel_date|fecha }} · {{ preview.best.airline|aerolinea }}</span>
         </div>
         {% endif %}
       </div>
@@ -381,7 +381,7 @@
           <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
           <div class="cell-price tabular">{{ day.price|cop }}</div>
           {{ aviso_agencia(day.agency_hint) }}
-          <div class="cell-airline">{{ day.airline }}</div>
+          <div class="cell-airline">{{ day.airline|aerolinea }}</div>
           <div class="cell-actions">
             {{ seguir_precio(day.flight_date) }}
             <a href="{{ day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
@@ -403,7 +403,7 @@
           <div class="f-airline-brand">
             <div class="f-airline-logo {{ air_class }}">{{ air_code }}</div>
             <div>
-              <div class="f-airline-name">{{ o.airline }}</div>
+              <div class="f-airline-name">{{ o.airline|aerolinea }}</div>
               <div class="f-provider-sub">Reserva directa · {{ o.provider_name }}</div>
             </div>
           </div>
@@ -523,7 +523,7 @@
               </div>
               <div class="minimo-right">
                 <div class="minimo-airline">
-                  {% if s.offers %}{{ s.offers[0].airline }} · {{ s.offers[0].departure_time }}{% elif s.best_provider %}{{ s.best_provider }}{% endif %}
+                  {% if s.offers %}{{ s.offers[0].airline|aerolinea }} · {{ s.offers[0].departure_time }}{% elif s.best_provider %}{{ s.best_provider }}{% endif %}
                 </div>
                 {% if s.best_url %}
                   <a href="{{ s.best_url }}" target="_blank" rel="noopener noreferrer" class="minimo-link" data-dynamic-buy-link data-gf-url="{{ s.best_url }}" data-booking-url="{{ booking_url }}" data-sky-url="{{ sky_url }}" data-kayak-url="{{ kayak_url }}">
@@ -586,7 +586,7 @@
                 </div>
                 <div class="sub-stat-meta">
                   {% if s.best_direct_offer %}
-                    <span class="mini-green-chip">{{ s.best_direct_offer.airline }} · {{ s.best_direct_offer.departure_time }}</span>
+                    <span class="mini-green-chip">{{ s.best_direct_offer.airline|aerolinea }} · {{ s.best_direct_offer.departure_time }}</span>
                   {% endif %}
                 </div>
               </div>
@@ -660,7 +660,7 @@
                     <div class="f-airline-brand">
                       <div class="f-airline-logo {{ air_class }}">{{ air_code }}</div>
                       <div>
-                        <div class="f-airline-name">{{ offer.airline }}</div>
+                        <div class="f-airline-name">{{ offer.airline|aerolinea }}</div>
                         <div class="f-provider-sub" data-provider-label>Reserva directa · {{ offer.provider_name }}</div>
                       </div>
                     </div>
@@ -758,7 +758,7 @@
                   </div>
                   <div class="cell-price tabular">{{ day.price|cop }}</div>
                   {{ aviso_agencia(day.agency_hint) }}
-                  <div class="cell-airline">{{ day.airline }}</div>
+                  <div class="cell-airline">{{ day.airline|aerolinea }}</div>
                   <a href="{{ day.deep_link }}" target="_blank" rel="noopener noreferrer" class="cell-buy">
                     Reservar →
                   </a>
@@ -793,7 +793,7 @@
               <span class="al-pill {{ 'is-direct' if a.is_direct else '' }}">{{ 'Directo' if a.is_direct else 'Con escala' }}</span>
             </div>
             <div class="al-meta">
-              {% if a.airline %}<span>{{ a.airline }}</span>{% endif %}
+              {% if a.airline %}<span>{{ a.airline|aerolinea }}</span>{% endif %}
               <span>Vuelo {{ a.flight_date|fecha }}</span>
               {% if a.provider_name %}<span>{{ a.provider_name }}</span>{% endif %}
             </div>
