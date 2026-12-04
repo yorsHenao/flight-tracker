@@ -1737,7 +1737,7 @@ html[data-theme="dark"] .d-tab-badge, html[data-theme="dark"] .mini-green-chip, 
 .gx-price { font-size:26px; font-weight:700; letter-spacing:-.02em; }
 .gx-meta { font-size:13px; color:var(--text-secondary); }
 .gx-book { margin-top:auto; text-align:center; background:var(--accent-primary); color:#fff; border-radius:980px; padding:10px; font-weight:600; font-size:14px; text-decoration:none; }
-.gx-banner { margin-top:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; border:1px solid var(--border-color, rgba(0,0,0,.08)); background:var(--bg-card); border-radius:16px; padding:16px 20px; }
+.gx-banner { margin-top:24px; display:flex; align-items:center; justify-content:flex-start; gap:16px; border:1px solid var(--border-color, rgba(0,0,0,.08)); background:var(--bg-card); border-radius:16px; padding:16px 20px; }
 .gx-banner p { margin:0; font-size:15px; }
 .gx-empty { max-width:560px; margin:40px auto 8px; text-align:center; padding:32px 24px; border:1px dashed var(--border-color, rgba(0,0,0,.15)); border-radius:20px; color:var(--accent-primary); }
 .gx-empty h3 { margin:12px 0 6px; font-size:19px; color:var(--text-primary); }
@@ -1787,3 +1787,16 @@ html[data-theme="dark"] .ld-dot{background:#243244}
 .btn-follow:hover { border-color:var(--accent-primary); color:var(--accent-primary); }
 .cell-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
 .cell-actions .btn-buy-flight { padding:6px 10px; }
+
+/* Línea de referencia, más pequeña que el precio de Google. */
+.agency-hint {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #8E97A4;
+  text-decoration: none;
+}
+html[data-theme="dark"] .agency-hint { color: #7A8494; }
+.agency-hint:hover { text-decoration: underline; }

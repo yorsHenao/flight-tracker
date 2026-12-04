@@ -120,3 +120,7 @@ def validate_required_settings() -> None:
 # Vacío = la ruta /tareas/revisar queda desactivada (responde 404).
 CRON_TOKEN = os.environ.get("VUELOS_CRON_TOKEN", "").strip()
 CRON_TIME_BUDGET_SECONDS = int(os.environ.get("VUELOS_CRON_TIME_BUDGET", "240") or 240)
+
+# Token opcional de la Data API de Travelpayouts (Aviasales). Vacío = no se consultan
+# precios de agencias. No interviene en las alertas: esas siguen con el precio de Google.
+TRAVELPAYOUTS_TOKEN = os.environ.get("TRAVELPAYOUTS_TOKEN", "").strip()

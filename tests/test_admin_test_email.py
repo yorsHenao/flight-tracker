@@ -59,7 +59,7 @@ class AdminTestEmailTest(unittest.TestCase):
             self.client.post("/admin/correo-prueba", data={"csrf_token": tok})
         with self.client.session_transaction() as s:
             msgs = s.get("_flashes", [])
-        self.assertTrue(any("SMTP" in m for _, m in msgs))
+        self.assertTrue(any("No se pudo enviar el correo de prueba." in m for _, m in msgs))
 
     def test_non_admin_denied(self):
         tok = self._login("otro_usuario", user_id=99)

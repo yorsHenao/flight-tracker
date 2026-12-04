@@ -1,4 +1,5 @@
 import hmac
+import logging
 import os
 import sqlite3
 import threading
@@ -37,6 +38,7 @@ from database import (
     save_search_results,
 )
 from notifier import send_test_email, format_cop, format_date_dmy, format_month_my, notify_lowest_price
+from providers.agency_prices import annotate_results, annotate_searches
 from providers.airport_resolver import resolve_location, list_popular_suggestions, display_city, LocationNotFound, list_all_location_labels
 from providers.flight_engine import PORTALS, build_deep_link, search_flights_for_date, generate_monthly_calendar_offers
 from scheduler_task import run_check_for_search, run_all_active_searches
@@ -209,14 +211,14 @@ def register():
             return render_template("login.html", mode="register"), 400
 
         if not hmac.compare_digest(invite_code, config.INVITATION_CODE):
-            msg = "Código de invitación inválido. El registro es privado."
+            msg = "El código no es válido."
             if _wants_json():
                 return jsonify({"ok": False, "error": msg}), 403
             flash(msg, "error")
             return render_template("login.html", mode="register"), 403
 
         if config.INVITE_MAX_USES > 0 and invite_uses(invite_code) >= config.INVITE_MAX_USES:
-            msg = "Este código de invitación ya alcanzó su límite de usos. Pide uno nuevo al administrador."
+            msg = "Ese código ya no se puede usar."
             if _wants_json():
                 return jsonify({"ok": False, "error": msg}), 403
             flash(msg, "error")
@@ -238,7 +240,7 @@ def register():
         session["email"] = user["email"]
         get_csrf_token()
 
-        flash("Cuenta creada con éxito. Bienvenido a tu radar privado de vuelos.", "success")
+        flash("Cuenta creada. Ya puedes seguir precios.", "success")
         if _wants_json():
             return jsonify({"ok": True, "user": user["username"]}), 201
         return redirect(url_for("dashboard"))
@@ -315,6 +317,12 @@ def dashboard():
     for s in searches:
         # Solo los vuelos más baratos (ya vienen ordenados por precio ascendente)
         s["offers"] = sorted(s.get("offers") or [], key=lambda o: o["price"])[:MAX_PRICE_CARDS]
+
+    # Referencia de agencias, aparte del precio vigilado. Si falla, el tablero sigue.
+    try:
+        annotate_searches(searches)
+    except Exception:
+        logging.getLogger("vuelos").warning("Precios de agencias omitidos", exc_info=True)
 
     active_count = sum(1 for s in searches if s["status"] == "activa")
     lowest_global = min(
@@ -409,8 +417,14 @@ def _build_preview(p: dict, set_step=None) -> dict | None:
         return None
     date_offers = sorted(date_offers, key=lambda o: o["price"])
     cheapest_day = min(monthly, key=lambda o: o["price"]) if monthly else None
-    return dict(p, offers=date_offers[:MAX_PRICE_CARDS], total=len(date_offers),
-                best=date_offers[0] if date_offers else None, cheapest_day=cheapest_day,
+    shown = date_offers[:MAX_PRICE_CARDS]
+    # No cambia el precio de Google. Si Travelpayouts falla, la vista previa sigue.
+    try:
+        annotate_results(p.get("origin_iata") or "", p.get("destination_iata") or "", shown, monthly)
+    except Exception:
+        logging.getLogger("vuelos").warning("Precios de agencias omitidos", exc_info=True)
+    return dict(p, offers=shown, total=len(date_offers),
+                best=shown[0] if shown else None, cheapest_day=cheapest_day,
                 monthly=monthly, view_mode=view_mode)
 
 
@@ -505,7 +519,7 @@ def _guest_preview_search(client_ip: str):
     """Búsqueda de invitado: precios reales en vivo, sin guardar en la base de datos ni enviar correos."""
     if not rate_limiter.is_allowed(f"guest_search:{client_ip}", max_requests=GUEST_SEARCH_LIMIT,
                                    window_seconds=GUEST_SEARCH_WINDOW):
-        flash(f"Llegaste al límite de {GUEST_SEARCH_LIMIT} búsquedas por hora como invitado. "
+        flash(f"Puedes buscar hasta {GUEST_SEARCH_LIMIT} veces por hora. "
               "Intenta más tarde o crea una cuenta.", "error")
         return redirect(url_for("dashboard"))
     try:
@@ -656,7 +670,7 @@ def manual_check_search(search_id: int):
         return redirect(url_for("dashboard"))
 
     if s["status"] != "activa":
-        msg = "Solo se pueden escanear búsquedas en estado Activa."
+        msg = "Solo puedes actualizar una ruta activa."
         if _wants_json():
             return jsonify({"ok": False, "error": msg}), 400
         flash(msg, "error")
@@ -743,7 +757,7 @@ def simulate_price_drop(search_id: int):
 
     flash(
         f"Nuevo mínimo detectado en {updated['origin_iata']} a {updated['destination_iata']}: "
-        f"{format_cop(updated['best_price'])} en {updated['best_provider']}. Aviso de prueba registrado (sin correo).",
+        f"{format_cop(updated['best_price'])}. Aviso de prueba registrado.",
         "success",
     )
     return redirect(url_for("dashboard"))
@@ -772,7 +786,7 @@ def manual_check_all():
     if count == 0:
         flash("No hay búsquedas activas en este momento para actualizar.", "error")
     else:
-        flash(f"Se verificaron {count} búsquedas activas en todos los portales.", "success")
+        flash(f"Se actualizaron {count} rutas.", "success")
     return redirect(url_for("dashboard"))
 
 
@@ -797,7 +811,7 @@ def change_search_status(search_id: int):
     if raw_action not in action_map:
         if _wants_json():
             return jsonify({"ok": False, "error": "Acción no válida."}), 400
-        flash("Acción de estado no válida.", "error")
+        flash("No se pudo cambiar la ruta.", "error")
         return redirect(url_for("dashboard"))
 
     new_status = action_map[raw_action]
@@ -911,7 +925,7 @@ def send_admin_test_email():
     elif send_test_email(email):
         flash(f"Correo de prueba enviado a {email}.", "success")
     else:
-        flash("No se pudo enviar el correo de prueba. Revisa la configuración SMTP del archivo .env.", "error")
+        flash("No se pudo enviar el correo de prueba.", "error")
     return redirect(url_for("dashboard"))
 
 

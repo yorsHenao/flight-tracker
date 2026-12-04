@@ -33,7 +33,7 @@
       <div class="lg-form-wrap">
         <a class="lg-brand lg-brand-mobile" href="{{ url_for('dashboard') }}"><span class="lg-mark"><svg class="mv-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="15" class="mv-logo-tile"/><path d="M15 20 C 22 22, 26 34, 31 44 C 35 34, 40 26, 47 22" class="mv-logo-path"/><circle cx="49" cy="20" r="5.5" class="mv-logo-dot"/></svg></span><span class="mv-wordmark">Mis Vuelos</span></a>
         <h1 class="lg-title">{{ 'Crea tu cuenta' if mode == 'register' else 'Bienvenido de nuevo' }}</h1>
-        <p class="lg-sub">{{ 'Necesitas el código de invitación del administrador.' if mode == 'register' else 'Entra para ver tus rutas y alertas de precio.' }}</p>
+        <p class="lg-sub">{{ 'Crea tu cuenta para seguir precios.' if mode == 'register' else 'Entra para ver tus rutas y avisos.' }}</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
@@ -57,11 +57,11 @@
             <span class="lg-pass"><input id="password" name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" placeholder="Mínimo 10, letras y números" />
             <button type="button" class="lg-reveal" data-reveal="password" aria-label="Mostrar contraseña">Mostrar</button></span></label>
           <label class="lg-field"><span>Código de invitación</span>
-            <input id="invitation_code" name="invitation_code" type="password" required minlength="4" maxlength="64" placeholder="Te lo da el administrador" autocomplete="off" /></label>
+            <input id="invitation_code" name="invitation_code" type="password" required minlength="4" maxlength="64" placeholder="Tu código" autocomplete="off" /></label>
           <button type="submit" class="lg-submit" data-loading-text="Creando cuenta...">Crear cuenta</button>
         </form>
         <p class="lg-switch">¿Ya tienes cuenta? <a href="{{ url_for('login') }}">Inicia sesión</a></p>
-        <p class="lg-switch"><a href="{{ url_for('dashboard') }}">Buscar vuelos sin cuenta</a></p>
+        <p class="lg-switch"><a href="{{ url_for('dashboard') }}">Buscar vuelos</a></p>
         {% else %}
         <form method="POST" action="{{ url_for('login') }}" class="lg-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -72,8 +72,8 @@
             <button type="button" class="lg-reveal" data-reveal="password" aria-label="Mostrar contraseña">Mostrar</button></span></label>
           <button type="submit" class="lg-submit" data-loading-text="Entrando...">Iniciar sesión</button>
         </form>
-        <p class="lg-switch">¿No tienes cuenta? <a href="{{ url_for('register') }}">Crea una con tu invitación</a></p>
-        <p class="lg-switch"><a href="{{ url_for('dashboard') }}">Buscar vuelos sin cuenta</a></p>
+        <p class="lg-switch">¿No tienes cuenta? <a href="{{ url_for('register') }}">Crear cuenta</a></p>
+        <p class="lg-switch"><a href="{{ url_for('dashboard') }}">Buscar vuelos</a></p>
         {% endif %}
       </div>
     </section>

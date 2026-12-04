@@ -83,7 +83,8 @@ class GuestModeTest(unittest.TestCase):
         self.assertNotIn("$400.000", html)
         self.assertIn("Comprar", html)
         self.assertIn("Crear cuenta para seguir este precio", html)
-        self.assertIn("código de invitación", html)
+        self.assertNotIn("Los precios se ven sin cuenta", html)
+        self.assertNotIn("código de invitación", html)
         self.assertNotIn("Activar seguimiento", html)
         self.assertNotIn("Seguir precio", html)
         stored = self._session().get("guest_preview") or {}
@@ -112,7 +113,7 @@ class GuestModeTest(unittest.TestCase):
         self.assertNotIn("guest_preview", self._session())
         with self.client.session_transaction() as s:
             flashes = s.get("_flashes", [])
-        self.assertTrue(any("10 búsquedas por hora" in m for _, m in flashes))
+        self.assertTrue(any("10 veces por hora" in m for _, m in flashes))
 
     def _session(self):
         with self.client.session_transaction() as s:
@@ -135,7 +136,8 @@ class GuestModeTest(unittest.TestCase):
         self.assertEqual(self.client.get("/tareas/revisar").status_code, 404)
         for path in ("/login", "/register"):
             page = self.client.get(path).get_data(as_text=True)
-            self.assertIn("Buscar vuelos sin cuenta", page, path)
+            self.assertIn("Buscar vuelos", page, path)
+            self.assertNotIn("sin cuenta", page, path)
             self.assertIn('class="lg-brand" href="/"', page, path)
             self.assertIn('class="lg-brand lg-brand-mobile" href="/"', page, path)
         self.assertEqual(_counts(), before)
@@ -171,7 +173,8 @@ class GuestModeTest(unittest.TestCase):
         self.assertIn("Comprar →", html)
         self.assertIn("https://example.com/otro-dia", html)
         self.assertIn("Crear cuenta para seguir este precio", html)
-        self.assertIn("código de invitación", html)
+        self.assertNotIn("código de invitación", html)
+        self.assertNotIn("Los precios se ven sin cuenta", html)
         self.assertIn("Día más barato", html)
         self.assertNotIn("solo informativo", html)
         self.assertNotIn("Seguir precio", html)

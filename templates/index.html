@@ -112,7 +112,7 @@
 
     <section class="sb-hero" id="nueva-busqueda-card">
       <h2 class="sb-title">¿A dónde vamos?</h2>
-      <p class="sb-lead">{% if user %}Compra cuando quieras. Seguir el precio es opcional y te avisa si baja.{% else %}Compara precios reales. Puedes mirar sin crear cuenta.{% endif %}</p>
+      <p class="sb-lead">{% if user %}Compra cuando quieras. Seguir el precio es opcional y te avisa si baja.{% else %}Compara precios reales.{% endif %}</p>
 
       {% set bar = preview or (searches[0] if searches else none) %}{% set guest = not user %}
       {% set mode = preview.view_mode if preview and preview.view_mode == 'month' else 'date' %}
@@ -240,6 +240,12 @@
       </form>
     </section>
 
+    {% macro aviso_agencia(hint) %}
+      {% if hint and hint.price %}
+      <a class="agency-hint" href="{{ hint.url }}" target="_blank" rel="noopener noreferrer" title="Precio visto en otras webs; puede variar.">Otras webs desde {{ hint.price|cop|replace(' COP', '') }}</a>
+      {% endif %}
+    {% endmacro %}
+
     {% if guest %}
     {% if preview %}
     <section class="gx-results" id="vista-previa" aria-label="Resultados de la búsqueda">
@@ -254,6 +260,7 @@
           <span class="pv-label">Día más barato</span>
           <strong class="tabular">{{ preview.cheapest_day.price|cop }}</strong>
           <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }}</span>
+          {{ aviso_agencia(preview.cheapest_day.agency_hint) }}
           <a href="{{ preview.cheapest_day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar el {{ preview.cheapest_day.flight_date|fecha }} →</a>
         </div>
         {% endif %}
@@ -264,6 +271,7 @@
         <div class="calendar-cell {{ 'is-cheapest' if preview.cheapest_day and day.price == preview.cheapest_day.price and day.flight_date == preview.cheapest_day.flight_date else '' }}">
           <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
           <div class="cell-price tabular">{{ day.price|cop }}</div>
+          {{ aviso_agencia(day.agency_hint) }}
           <div class="cell-airline">{{ day.airline }}</div>
           <a href="{{ day.deep_link }}" class="cell-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
         </div>
@@ -275,7 +283,7 @@
       {% else %}
       <div class="gx-results-head">
         <h3>Vuelos del {{ preview.travel_date|fecha }}</h3>
-        <span class="gx-sub">{{ preview.origin_label|ciudad }} a {{ preview.destination_label|ciudad }} · sin seguimiento</span>
+        <span class="gx-sub">{{ preview.origin_label|ciudad }} a {{ preview.destination_label|ciudad }}</span>
       </div>
       {% if preview.offers %}
       <div class="gx-grid">
@@ -290,6 +298,7 @@
                  data-booking-url="{{ build_deep_link('booking', preview.origin_iata, preview.destination_iata, card_date) }}">
           <div class="gx-route"><span>{{ preview.origin_iata }}</span><span class="gx-arrow" aria-hidden="true">→</span><span>{{ preview.destination_iata }}</span></div>
           <div class="gx-price tabular">{{ o.price|cop }}</div>
+          {{ aviso_agencia(o.agency_hint) }}
           <div class="gx-meta">{{ o.airline }} · {{ 'Directo' if o.is_direct else (o.layover_info or 'Con escala') }}{% if o.departure_time %} · {{ o.departure_time }}{% if o.arrival_time %} – {{ o.arrival_time }}{% endif %}{% endif %}</div>
           <a href="{{ o.deep_link }}" class="gx-book" target="_blank" rel="noopener noreferrer" data-main-buy-btn data-buy-label="Comprar">Comprar</a>
         </article>
@@ -301,6 +310,7 @@
           <span class="pv-label">Día más barato del mes</span>
           <strong class="pv-price">{{ preview.cheapest_day.price|cop }}</strong>
           <span class="pv-sub">{{ preview.cheapest_day.flight_date|fecha }} · {{ preview.cheapest_day.airline }}</span>
+          {{ aviso_agencia(preview.cheapest_day.agency_hint) }}
         </div>
         {% endif %}
         {% if preview.best %}
@@ -316,9 +326,6 @@
       {% endif %}
       {% endif %}
       <div class="gx-banner">
-        <p>Los precios se ven sin cuenta. Para recibir un aviso si bajan:
-          <span class="gx-fine">El registro sigue pidiendo el código de invitación.</span>
-        </p>
         <div class="gx-banner-actions">
           <a href="{{ url_for('register') }}" class="gx-btn gx-btn-primary">Crear cuenta para seguir este precio</a>
           <a href="{{ url_for('login') }}" class="gx-btn gx-btn-ghost">Ya tengo cuenta</a>
@@ -329,10 +336,10 @@
     <section class="gx-empty" aria-label="Resultados">
       <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <h3>Busca una ruta para ver los precios más bajos</h3>
-      <p>Elige origen, destino y fecha. Te mostramos las 4 opciones más baratas en vivo.</p>
+      <p>Elige origen, destino y fecha. Te mostramos las 4 opciones más baratas.</p>
     </section>
     {% endif %}
-    <p class="gx-limit">Como invitado puedes hacer hasta {{ guest_limit }} búsquedas por hora.</p>
+    <p class="gx-limit">Puedes buscar hasta {{ guest_limit }} veces por hora.</p>
     {% endif %}
 
     {% if preview and user %}
@@ -352,7 +359,7 @@
     {% endmacro %}
     <section class="pv-card" id="vista-previa" aria-label="Vista previa de la búsqueda">
       <div class="pv-head">
-        <span class="pv-kicker">Vista previa · aún no se vigila</span>
+        <span class="pv-kicker">Aún no sigues este precio</span>
         <span class="pv-date">{% if preview.view_mode == 'month' %}{{ preview.travel_month|mes }}{% else %}{{ preview.travel_date|fecha }}{% endif %}</span>
       </div>
       <div class="pv-route">
@@ -373,6 +380,7 @@
         <div class="calendar-cell {{ 'is-cheapest' if preview.cheapest_day and day.flight_date == preview.cheapest_day.flight_date else '' }}">
           <div class="cell-top"><span>{{ day.weekday_name }} {{ day.day_number }}</span><span>{{ day.flight_date|fecha }}</span></div>
           <div class="cell-price tabular">{{ day.price|cop }}</div>
+          {{ aviso_agencia(day.agency_hint) }}
           <div class="cell-airline">{{ day.airline }}</div>
           <div class="cell-actions">
             {{ seguir_precio(day.flight_date) }}
@@ -410,7 +418,7 @@
           <div class="f-time-block f-time-right"><div class="f-hour tabular">{{ o.arrival_time }}</div><div class="f-iata">{{ preview.destination_iata }}</div></div>
         </div>
         <div class="f-card-footer">
-          <div><div class="f-price-label">TARIFA FINAL</div><div class="f-price-val tabular">{{ o.price|cop }}</div></div>
+          <div><div class="f-price-label">TARIFA FINAL</div><div class="f-price-val tabular">{{ o.price|cop }}</div>{{ aviso_agencia(o.agency_hint) }}</div>
           <div class="f-buy-actions">
             {{ seguir_precio(o.flight_date or preview.travel_date) }}
             <a href="{{ o.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
@@ -444,7 +452,7 @@
       {% if not searches %}
         <div class="empty-card">
           <h3>Aún no tienes rutas en seguimiento</h3>
-          <p>Elige tu origen, destino y fecha arriba para consultar precios reales en vivo.</p>
+          <p>Elige origen, destino y fecha arriba para ver precios.</p>
         </div>
       {% else %}
         {% for s in searches %}
@@ -588,6 +596,7 @@
                 <div class="sub-stat-card">
                   <div class="sub-stat-label">Mes más barato</div>
                   <div class="sub-stat-price tabular">{{ s.cheapest_month_day.price|cop }}</div>
+                  {{ aviso_agencia(s.cheapest_month_day.agency_hint) }}
                   <div class="sub-stat-meta">
                     <span>Fecha {{ s.cheapest_month_day.flight_date|fecha }}</span>
                     <a href="{{ s.cheapest_month_day.deep_link }}" target="_blank" rel="noopener noreferrer" class="sub-stat-link">
@@ -694,6 +703,7 @@
                     <div>
                       <div class="f-price-label">Tarifa final</div>
                       <div class="f-price-val tabular">{{ offer.price|cop }}</div>
+                      {{ aviso_agencia(offer.agency_hint) }}
                     </div>
 
                     <div class="f-buy-actions">
@@ -747,6 +757,7 @@
                     <span>{{ day.flight_date|fecha }}</span>
                   </div>
                   <div class="cell-price tabular">{{ day.price|cop }}</div>
+                  {{ aviso_agencia(day.agency_hint) }}
                   <div class="cell-airline">{{ day.airline }}</div>
                   <a href="{{ day.deep_link }}" target="_blank" rel="noopener noreferrer" class="cell-buy">
                     Reservar →

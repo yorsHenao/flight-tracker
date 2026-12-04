@@ -35,7 +35,8 @@ tracker-vuelos/
   wsgi.py                   Punto de entrada para PythonAnywhere
   providers/
     airport_resolver.py     Ciudades y códigos IATA
-    flight_engine.py        Consulta de precios en Google Flights
+    flight_engine.py        Consulta de precios en Google Flights y enlaces a agencias
+    agency_prices.py        Precio de referencia de Travelpayouts (opcional, no alerta)
   templates/                Plantillas HTML
   static/                   CSS, JavaScript y logo
   .env.example              Plantilla de variables de entorno
@@ -97,6 +98,7 @@ Abre http://localhost:5000. La base de datos `vuelos_tracker.db` y el usuario ad
 | VUELOS_SMTP_FROM_NAME | No | Nombre del remitente |
 | VUELOS_CHECK_INTERVAL | No | Segundos entre revisiones en segundo plano (1800) |
 | VUELOS_BG_THREAD | No | Hilo de revisión dentro de la app (true) |
+| TRAVELPAYOUTS_TOKEN | No | Token de Travelpayouts. Muestra un precio de agencia solo si es más bajo que Google. Vacío = no se consulta. No se usa para alertas |
 
 Nunca subas el archivo `.env` al repositorio; ya está en `.gitignore`.
 
@@ -128,7 +130,9 @@ Una ruta con error no detiene a las demás, y una segunda corrida sin cambios de
 
 ## Datos de precios
 
-Los precios se consultan en Google Flights en el momento. Si no hay datos o la consulta falla, no se guarda ni se envía ningún precio: la app muestra "No pudimos consultar precios ahora. Lo intentaremos de nuevo." y lo reintenta en la siguiente revisión. No hay precios inventados fuera del modo demo. Los precios son orientativos; confirma siempre en el sitio de la aerolínea o agencia antes de comprar.
+Los precios que se guardan y las alertas salen de Google Flights en el momento. Si no hay datos o la consulta falla, no se guarda ni se envía ningún precio: la app muestra "No pudimos consultar precios ahora. Lo intentaremos de nuevo." y lo reintenta en la siguiente revisión. No hay precios inventados fuera del modo demo.
+
+Con `TRAVELPAYOUTS_TOKEN`, una consulta por ruta y mes (caché de Aviasales, que puede tener horas o días) añade una línea «Otras webs desde $X», enlazada a Aviasales, solo cuando ese valor es menor que el de Google. No sustituye el precio principal y no dispara avisos. Los precios son orientativos; confirma siempre en el sitio de la aerolínea o agencia antes de comprar.
 
 ## Licencia
 
