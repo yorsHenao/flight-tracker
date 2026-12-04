@@ -1,6 +1,6 @@
 # Mis Vuelos (`vuelos_tracker`) — Guía para PythonAnywhere
 
-Sistema web autónomo en Python + Flask + SQLite para monitorear precios reales de vuelos en **Google Flights** (fuente de precios reales), con enlaces para abrir la misma búsqueda en **Kayak, Skyscanner y Booking** y filtros por aerolínea (Avianca, LATAM, JetSMART, Wingo) sobre los resultados de Google, diseñado para ejecutarse dentro de los límites de una cuenta de **PythonAnywhere** (< 1 MB en disco).
+Sistema web autónomo en Python + Flask + SQLite para monitorear precios reales de vuelos en **Google Flights** (fuente de precios reales y de las alertas), con enlaces para abrir la misma búsqueda en **Kayak, Skyscanner, Booking, Aviasales, Despegar y eDreams** y, si configuras `TRAVELPAYOUTS_TOKEN`, una referencia de tarifas de agencia cuando es más baja que Google. Los filtros por aerolínea (Avianca, LATAM, JetSMART, Wingo) se aplican sobre los resultados de Google. Pensado para una cuenta de **PythonAnywhere** (< 1 MB en disco).
 
 ---
 
@@ -35,6 +35,18 @@ Otras variables:
 
 Sin precios reales (Google Flights no responde), la app no guarda precios inventados ni envía correos: muestra
 "No pudimos consultar precios ahora. Lo intentaremos de nuevo." y lo registra en el log.
+
+### Precios de referencia en agencias (opcional)
+
+Google Flights no publica las tarifas de agencias. Con un token gratis de [Travelpayouts](https://www.travelpayouts.com/) la app hace **una** consulta por ruta y mes a `api.travelpayouts.com` (cabecera `X-Access-Token`, variable `TRAVELPAYOUTS_TOKEN`) y, si ese caché tiene un precio **más bajo** que el de Google para ese día, muestra una línea secundaria: «Desde $X en agencias · visto hace N h/d». Enlaza a la búsqueda de Aviasales de esa ruta y fecha. Es una referencia: el dato puede tener horas o días y no está garantizado. Cada día y cada resultado también tiene «Comparar en agencias» (Skyscanner, Kayak, Aviasales, Despegar, eDreams y Booking).
+
+Las alertas y el seguimiento **no** usan ese precio. Siguen con el precio en vivo de Google.
+
+En la cuenta gratuita, `api.travelpayouts.com` tiene que estar en la lista blanca de salida (en la lista habitual ya lo está). Si el token falta, la API falla o no hay datos para ese día, la búsqueda de Google no cambia y no se vuelve más lenta: la consulta tiene un tiempo corto y, si sale mal, se ignora. El resultado se guarda unas horas para no repetir la misma petición en cada visita.
+
+1. En Travelpayouts copia el API token (Perfil → API token).
+2. En el `.env` del servidor agrega `TRAVELPAYOUTS_TOKEN=tu_token`.
+3. En la pestaña **Web**, pulsa **Reload**.
 
 Las contraseñas nuevas deben tener al menos 10 caracteres, no solo números y no ser comunes.
 

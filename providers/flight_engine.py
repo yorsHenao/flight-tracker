@@ -265,6 +265,19 @@ def build_google_flights_booking_url(
     return f"https://www.google.com/travel/flights/booking?tfs={tfs}&tfu={tfu}&hl=es-419&gl=CO&curr=COP"
 
 
+# Buscadores con la ruta, la fecha, 1 adulto y económica precargadas cuando el sitio lo permite.
+# El orden es el de «Comparar en agencias». No son fuente de precio: el precio mostrado
+# sigue saliendo de Google Flights.
+AGENCY_COMPARE_SITES = (
+    ("skyscanner", "Skyscanner"),
+    ("kayak", "Kayak"),
+    ("aviasales", "Aviasales"),
+    ("despegar", "Despegar"),
+    ("edreams", "eDreams"),
+    ("booking", "Booking"),
+)
+
+
 def build_deep_link(
     provider_id: str,
     orig_iata: str,
@@ -275,12 +288,17 @@ def build_deep_link(
 ) -> str:
     """
     Enlace de búsqueda con origen, destino y fecha precargados.
-    Solo Kayak, Skyscanner y Booking (probados). Cualquier otro id, incluidas las
-    aerolíneas, usa Google Flights, porque sus enlaces directos no precargan la ruta.
+    Kayak, Skyscanner, Booking, Aviasales, Despegar y eDreams abren esa ruta
+    (1 adulto; económica cuando la URL lo permite). Cualquier otro id, incluidas
+    las aerolíneas, usa Google Flights, porque sus enlaces directos no precargan la ruta.
     """
     orig = orig_iata.upper()
     dest = dest_iata.upper()
     yymmdd = flight_date.replace("-", "")[2:]
+    day_month = ""
+    parts = (flight_date or "")[:10].split("-")
+    if len(parts) == 3 and all(part.isdigit() for part in parts):
+        day_month = parts[2] + parts[1]
 
     if provider_id == "google_flights":
         tfs = build_google_flights_tfs(orig, dest, flight_date)
@@ -298,8 +316,36 @@ def build_deep_link(
             f"&from={orig}&to={dest}&depart={flight_date}&adults=1&cabinClass=ECONOMY&sort=CHEAPEST"
         )
 
+    if provider_id == "aviasales" and day_month:
+        # Económica es la clase por defecto: no se añade letra de cabina. El «1» es 1 adulto.
+        return f"https://www.aviasales.com/search/{orig}{day_month}{dest}1?currency=cop"
+
+    if provider_id == "despegar":
+        return (
+            f"https://www.despegar.com.co/shop/flights/results/oneway/"
+            f"{orig}/{dest}/{flight_date}/1/0/0/NA/NA/NA/NA"
+        )
+
+    if provider_id == "edreams":
+        return (
+            f"https://www.edreams.com.co/travel/#results/type=O;from={orig};to={dest};"
+            f"dep={flight_date};adults=1"
+        )
+
     tfs = build_google_flights_tfs(orig, dest, flight_date)
     return f"https://www.google.com/travel/flights?tfs={tfs}&hl=es-419&gl=CO&curr=COP"
+
+
+def agency_compare_links(orig_iata: str, dest_iata: str, flight_date: str) -> list[dict]:
+    """Enlaces compactos para comparar la misma ruta, fecha y 1 adulto en agencias."""
+    return [
+        {
+            "id": site_id,
+            "name": name,
+            "url": build_deep_link(site_id, orig_iata, dest_iata, flight_date),
+        }
+        for site_id, name in AGENCY_COMPARE_SITES
+    ]
 
 
 def _format_hhmm(time_arr: list | None) -> str:

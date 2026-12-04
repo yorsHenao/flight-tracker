@@ -1,4 +1,5 @@
 import hmac
+import logging
 import os
 import sqlite3
 import threading
@@ -37,8 +38,15 @@ from database import (
     save_search_results,
 )
 from notifier import send_test_email, format_cop, format_date_dmy, format_month_my, notify_lowest_price
+from providers.agency_prices import annotate_results, annotate_searches
 from providers.airport_resolver import resolve_location, list_popular_suggestions, display_city, LocationNotFound, list_all_location_labels
-from providers.flight_engine import PORTALS, build_deep_link, search_flights_for_date, generate_monthly_calendar_offers
+from providers.flight_engine import (
+    PORTALS,
+    agency_compare_links,
+    build_deep_link,
+    search_flights_for_date,
+    generate_monthly_calendar_offers,
+)
 from scheduler_task import run_check_for_search, run_all_active_searches
 from security import (
     ValidationError,
@@ -98,6 +106,7 @@ def inject_template_globals():
         "format_date_dmy": format_date_dmy,
         "format_month_my": format_month_my,
         "build_deep_link": build_deep_link,
+        "agency_links": agency_compare_links,
     }
 
 
@@ -316,6 +325,12 @@ def dashboard():
         # Solo los vuelos más baratos (ya vienen ordenados por precio ascendente)
         s["offers"] = sorted(s.get("offers") or [], key=lambda o: o["price"])[:MAX_PRICE_CARDS]
 
+    # Referencia de agencias, aparte del precio vigilado. Si falla, el tablero sigue.
+    try:
+        annotate_searches(searches)
+    except Exception:
+        logging.getLogger("vuelos").warning("Precios de agencias omitidos", exc_info=True)
+
     active_count = sum(1 for s in searches if s["status"] == "activa")
     lowest_global = min(
         (s["best_price"] for s in searches if s.get("best_price") is not None),
@@ -409,8 +424,14 @@ def _build_preview(p: dict, set_step=None) -> dict | None:
         return None
     date_offers = sorted(date_offers, key=lambda o: o["price"])
     cheapest_day = min(monthly, key=lambda o: o["price"]) if monthly else None
-    return dict(p, offers=date_offers[:MAX_PRICE_CARDS], total=len(date_offers),
-                best=date_offers[0] if date_offers else None, cheapest_day=cheapest_day,
+    shown = date_offers[:MAX_PRICE_CARDS]
+    # No cambia el precio de Google. Si Travelpayouts falla, la vista previa sigue.
+    try:
+        annotate_results(p.get("origin_iata") or "", p.get("destination_iata") or "", shown, monthly)
+    except Exception:
+        logging.getLogger("vuelos").warning("Precios de agencias omitidos", exc_info=True)
+    return dict(p, offers=shown, total=len(date_offers),
+                best=shown[0] if shown else None, cheapest_day=cheapest_day,
                 monthly=monthly, view_mode=view_mode)
 
 
