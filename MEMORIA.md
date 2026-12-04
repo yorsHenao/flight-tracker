@@ -1,23 +1,25 @@
 # Memoria
 
-Mis Vuelos vigila una ruta y una fecha y avisa por correo cuando el precio baja. Sirve para ver el precio antes de comprar y, si se quiere, seguirlo.
+Mis Vuelos busca vuelos por fecha exacta o por mes y, para usuarios registrados, vigila una ruta y avisa por correo cuando el precio baja.
 
 ## Decisiones (diciembre 2026)
 
-- El precio en vivo de Google es el precio principal y el único que dispara alertas, el seguimiento y el enlace de compra.
-- Travelpayouts es un caché de Aviasales, de 2 a 7 días y con huecos. Si hay token, se muestra solo como una línea gris apagada (`#8E97A4`, en oscuro `#7A8494`): «Otras webs desde $X». Solo si es estrictamente menor que el mínimo de Google de esa pantalla (el día más barato del mes, o el vuelo más barato de la fecha). Sin antigüedad. Ayuda: «Precio visto en otras webs; puede variar.» Enlaza a Aviasales.
-- Una tarifa de agencia concreta, como eDreams $76.029 (JetSMART JA 5305, 23-12), no se puede traer. Kiwi Tequila cerró. El self-service de Amadeus ya no está. La API de Skyscanner es solo para socios y el raspado está bloqueado. La búsqueda en vivo de Aviasales pide aprobación y Yors decidió no solicitarla.
+- El precio en vivo de Google es el principal y el único que se usa para alertas, seguimiento y enlace de compra.
+- Travelpayouts es un caché de Aviasales (de 2 a 7 días, con huecos). Si hay token, se muestra solo una línea gris tenue «Otras webs desde $X», y solo cuando es estrictamente menor que el mínimo de Google de esa pantalla (el día más barato del mes, o el vuelo más barato de la fecha exacta). No se muestra la antigüedad. Texto de ayuda: «Precio visto en otras webs; puede variar.» Enlaza a Aviasales. Casi nunca aparece.
+- Tarifas de agencia como la de eDreams a $76.029 (JetSMART, 23-12-2026) no se pueden traer: Kiwi Tequila cerró, el self-service de Amadeus ya no existe, la API de Skyscanner es solo para socios y su página bloquea programas. La búsqueda en vivo de Aviasales pide aprobación, y Yors decidió no solicitarla.
 - En la interfaz se ve solo la aerolínea («Wingo», «15-12-2026 · Wingo»). El número de vuelo sigue en los datos, el enlace de compra y el correo.
-- Se puede buscar sin cuenta (modo invitado, tope por hora). Registrarse pide código de invitación.
+- Se puede buscar sin cuenta (máximo 10 búsquedas por hora). El registro pide código de invitación.
+- Se descartó migrar a Heroku: el plan de estudiante pide tarjeta y su disco se borra, así que habría que pasar de SQLite a Postgres. Seguimos en PythonAnywhere.
 
-## Bug pendiente
+## Pendiente
 
-Un día cuya respuesta de Google viene vacía queda en caché 5 minutos (`_EMPTY_TTL_SECONDS` en `providers/flight_engine.py`) y se salta. En ese rato no vuelve a consultarse.
+- Un día cuya respuesta de Google viene vacía queda en caché 5 minutos (`_EMPTY_TTL_SECONDS` en `providers/flight_engine.py`) y no se muestra. No se ha corregido.
 
 ## Pull requests
 
-1. **#1** (9 nov 2026). La alerta sale solo de la fecha elegida, no del día más barato del mes. Ciudades de España.
-2. **#2** (3 dic 2026). Buscar sin cuenta, fecha exacta o mes, y comprar sin activar el seguimiento.
-3. **#3** (3 dic 2026). Los estáticos llevan versión para que el modo fecha/mes no se vea con CSS viejo. Volver a buscar desde el login.
-4. **#4** (4 dic 2026). Línea «Otras webs desde $X» con Travelpayouts. Textos más cortos.
-5. **#5** (4 dic 2026). Esa línea solo si baja del mínimo de Google de la pantalla.
+1. **#1** (8 nov 2026): la alerta sale de la fecha elegida, no del día más barato del mes.
+2. **#2** (3 dic 2026): buscar sin cuenta, fecha exacta o mes, y comprar sin activar el seguimiento.
+3. **#3** (3 dic 2026): los estáticos llevan versión para que no se vea con CSS viejo, y enlace para volver a buscar desde el login.
+4. **#4** (4 dic 2026): línea «Otras webs desde $X» con Travelpayouts y textos más simples en toda la página.
+5. **#5** (4 dic 2026): esa línea solo aparece si baja del mínimo de Google de la pantalla.
+6. **#6** (4 dic 2026): solo aerolínea, sin número de vuelo; se agregaron este archivo y `AGENTS.md`.
