@@ -7,7 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,7 +32,6 @@ from database import create_search, create_user, get_search_by_id, init_db, save
 from providers import agency_prices  # noqa: E402
 
 TOKEN = "tok" * 10
-NOW = datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc)
 
 
 def _payload(days: dict) -> dict:
@@ -143,35 +142,9 @@ class AgencyPriceTest(unittest.TestCase):
             "no-es-fecha": {"price": 80000, "departure_at": "ayer"},
         }))
         self.assertEqual(set(parsed), {"2026-12-23", "2026-12-06"})
-        self.assertEqual(parsed["2026-12-23"]["precision"], "time")
-        self.assertEqual(parsed["2026-12-06"]["precision"], "day")
-        self.assertEqual(
-            parsed["2026-12-06"]["found_at"],
-            datetime(2026, 12, 2, tzinfo=timezone.utc),
-        )
-
-    def test_seen_label_hours_and_days(self):
-        self.assertEqual(
-            agency_prices.format_seen(NOW - timedelta(minutes=20), "time", now=NOW),
-            "hace <1 h",
-        )
-        self.assertEqual(
-            agency_prices.format_seen(NOW - timedelta(hours=5, minutes=10), "time", now=NOW),
-            "hace 5 h",
-        )
-        self.assertEqual(
-            agency_prices.format_seen(NOW - timedelta(hours=72, minutes=30), "time", now=NOW),
-            "hace 3 d",
-        )
-        self.assertEqual(
-            agency_prices.format_seen(datetime(2026, 12, 4, tzinfo=timezone.utc), "day", now=NOW),
-            "hoy",
-        )
-        self.assertEqual(
-            agency_prices.format_seen(datetime(2026, 12, 2, tzinfo=timezone.utc), "day", now=NOW),
-            "hace 2 d",
-        )
-        self.assertEqual(agency_prices.format_seen(None, "time", now=NOW), "")
+        self.assertEqual(parsed["2026-12-23"]["price"], 76029)
+        self.assertEqual(parsed["2026-12-06"]["price"], 90000)
+        self.assertNotIn("found_at", parsed["2026-12-23"])
 
     def test_hint_only_when_cheaper_and_price_stays(self):
         config.TRAVELPAYOUTS_TOKEN = "secreto-de-prueba"
@@ -209,7 +182,7 @@ class AgencyPriceTest(unittest.TestCase):
             cheaper["agency_hint"]["url"],
             "https://www.aviasales.com/search/CLO2312BOG1?currency=cop",
         )
-        self.assertTrue(cheaper["agency_hint"]["seen"].startswith("hace") or cheaper["agency_hint"]["seen"] == "hoy")
+        self.assertNotIn("seen", cheaper["agency_hint"])
         self.assertNotIn("agency_hint", same)
         self.assertNotIn("agency_hint", higher)
         self.assertNotIn("agency_hint", other_day)
@@ -286,15 +259,15 @@ class AgencyUiTest(unittest.TestCase):
         return self.client.get("/").get_data(as_text=True)
 
     def test_guest_exact_date_shows_cheaper_agency_line_and_links(self):
-        month = {self.iso: {"price": 76029.0, "found_at": NOW, "precision": "time"}}
+        month = {self.iso: {"price": 76029.0}}
         with mock.patch.object(app_module, "search_flights_for_date", return_value=[self._offer(101360)]), \
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[]), \
-             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month), \
-             mock.patch.object(agency_prices, "format_seen", return_value="hace 5 h"):
+             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month):
             html = self._search()
         self.assertIn("$101.360", html)
         self.assertIn("Otras webs desde $76.029", html)
-        self.assertIn("Precio visto en otras webs hace 5 h; puede haber cambiado.", html)
+        self.assertIn("Precio visto en otras webs; puede variar.", html)
+        self.assertNotIn("hace ", html)
         self.assertNotIn("en agencias", html)
         self.assertNotIn("Comparar", html)
         self.assertIn(f"https://www.aviasales.com/search/BOG{self.ddmm}CLO1?currency=cop", html)
@@ -308,7 +281,7 @@ class AgencyUiTest(unittest.TestCase):
         self.assertEqual(html.count('class="gx-card"'), 1)
 
     def test_guest_exact_date_hides_agency_line_when_not_cheaper(self):
-        month = {self.iso: {"price": 80000.0, "found_at": NOW, "precision": "time"}}
+        month = {self.iso: {"price": 80000.0}}
         with mock.patch.object(app_module, "search_flights_for_date", return_value=[self._offer(70000)]), \
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[]), \
              mock.patch.object(agency_prices, "fetch_agency_month", return_value=month):
@@ -323,18 +296,18 @@ class AgencyUiTest(unittest.TestCase):
     def test_guest_month_card_shows_hint_only_on_the_cheaper_day(self):
         cheap = self._month_day(8, 101360)
         pricey = self._month_day(20, 180000)
-        month = {cheap["flight_date"]: {"price": 76029.0, "found_at": NOW, "precision": "time"}}
+        month = {cheap["flight_date"]: {"price": 76029.0}}
         label = (datetime.now() + timedelta(days=40)).strftime("%m-%Y")
         with mock.patch.object(app_module, "search_flights_for_date") as date_search, \
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[cheap, pricey]), \
-             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month), \
-             mock.patch.object(agency_prices, "format_seen", return_value="hace 2 d"):
+             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month):
             html = self._search(view_mode="month", travel_date="", travel_month=label)
         date_search.assert_not_called()
         self.assertEqual(html.count('class="calendar-cell'), 2)
         self.assertEqual(html.count('class="agency-hint"'), 2)
         self.assertIn("Otras webs desde $76.029", html)
-        self.assertIn("Precio visto en otras webs hace 2 d; puede haber cambiado.", html)
+        self.assertIn("Precio visto en otras webs; puede variar.", html)
+        self.assertNotIn("hace ", html)
         self.assertNotIn("en agencias", html)
         self.assertIn("$101.360", html)
         self.assertIn("$180.000", html)
@@ -361,30 +334,30 @@ class AgencyUiTest(unittest.TestCase):
             sess["user_id"] = user["id"]
             sess["username"] = user["username"]
             sess["_csrf_token"] = TOKEN
-        month = {self.iso: {"price": 76029.0, "found_at": NOW, "precision": "time"}}
+        month = {self.iso: {"price": 76029.0}}
         with mock.patch.object(app_module, "search_flights_for_date", return_value=[self._offer(101360)]), \
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[]), \
-             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month), \
-             mock.patch.object(agency_prices, "format_seen", return_value="hace 5 h"):
+             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month):
             html = self._search()
         self.assertIn("Seguir precio", html)
         self.assertIn("Otras webs desde $76.029", html)
-        self.assertIn("Precio visto en otras webs hace 5 h; puede haber cambiado.", html)
+        self.assertIn("Precio visto en otras webs; puede variar.", html)
+        self.assertNotIn("hace ", html)
         self.assertNotIn("Comparar", html)
         self.assertIn("$101.360", html)
 
         app_module.search_jobs.reset()
         cheap = self._month_day(8, 101360)
         label = (datetime.now() + timedelta(days=40)).strftime("%m-%Y")
-        month_days = {cheap["flight_date"]: {"price": 76029.0, "found_at": NOW, "precision": "time"}}
+        month_days = {cheap["flight_date"]: {"price": 76029.0}}
         with mock.patch.object(app_module, "search_flights_for_date", return_value=[]), \
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[cheap]), \
-             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month_days), \
-             mock.patch.object(agency_prices, "format_seen", return_value="hace 5 h"):
+             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month_days):
             html = self._search(view_mode="month", travel_date="", travel_month=label)
         self.assertIn("Seguir precio", html)
         self.assertIn("Otras webs desde $76.029", html)
-        self.assertIn("Precio visto en otras webs hace 5 h; puede haber cambiado.", html)
+        self.assertIn("Precio visto en otras webs; puede variar.", html)
+        self.assertNotIn("hace ", html)
         self.assertNotIn("Comparar", html)
         self.assertIn("$101.360", html)
 
@@ -423,7 +396,7 @@ class AlertStaysOnGoogleTest(unittest.TestCase):
             "arrival_time": "23:33",
             "duration": "55m",
             "deep_link": "https://example.test/google",
-            "agency_hint": {"price": 76029.0, "seen": "hace 5 h", "url": "https://www.aviasales.com/x"},
+            "agency_hint": {"price": 76029.0, "url": "https://www.aviasales.com/x"},
         }
 
     def test_saved_price_ignores_agency_hint(self):

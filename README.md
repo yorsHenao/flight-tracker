@@ -132,7 +132,7 @@ Una ruta con error no detiene a las demás, y una segunda corrida sin cambios de
 
 Los precios que se guardan y las alertas salen de Google Flights en el momento. Si no hay datos o la consulta falla, no se guarda ni se envía ningún precio: la app muestra "No pudimos consultar precios ahora. Lo intentaremos de nuevo." y lo reintenta en la siguiente revisión. No hay precios inventados fuera del modo demo.
 
-Con `TRAVELPAYOUTS_TOKEN`, una consulta por ruta y mes (caché de Aviasales, que puede tener horas o días) añade una línea «Otras webs desde $X», enlazada a Aviasales, solo cuando ese valor es menor que el de Google. La antigüedad va en el texto de ayuda. No sustituye el precio principal y no dispara avisos. Los precios son orientativos; confirma siempre en el sitio de la aerolínea o agencia antes de comprar.
+Con `TRAVELPAYOUTS_TOKEN`, una consulta por ruta y mes (caché de Aviasales, que puede tener horas o días) añade una línea «Otras webs desde $X», enlazada a Aviasales, solo cuando ese valor es menor que el de Google. No sustituye el precio principal y no dispara avisos. Los precios son orientativos; confirma siempre en el sitio de la aerolínea o agencia antes de comprar.
 
 ## Licencia
 

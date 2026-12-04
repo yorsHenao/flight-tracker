@@ -11,7 +11,6 @@ import logging
 import re
 import threading
 import time
-from datetime import datetime, timezone
 
 import requests
 
@@ -33,7 +32,6 @@ _CACHE_LOCK = threading.Lock()
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _MONTH_RE = re.compile(r"\d{4}-\d{2}")
 _IATA_RE = re.compile(r"[A-Z]{3}")
-_SEARCH_DATE_RE = re.compile(r"search_date=(\d{8})")
 
 
 def clear_cache() -> None:
@@ -59,32 +57,6 @@ def _cache_put(key: tuple[str, str, str], data: dict[str, dict]) -> None:
         _CACHE[key] = (time.time(), ttl, data)
 
 
-def _parse_timestamp(value: str) -> datetime | None:
-    text = (value or "").strip()
-    if not text:
-        return None
-    if text.endswith("Z"):
-        text = text[:-1] + "+00:00"
-    try:
-        found = datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    if found.tzinfo is None:
-        found = found.replace(tzinfo=timezone.utc)
-    return found
-
-
-def _found_from_link(link: str) -> datetime | None:
-    """`search_date=DDMMYYYY` es el día en que Aviasales vio la tarifa, sin hora."""
-    match = _SEARCH_DATE_RE.search(link or "")
-    if not match:
-        return None
-    try:
-        return datetime.strptime(match.group(1), "%d%m%Y").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-
-
 def _as_price(value) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
@@ -98,9 +70,8 @@ def _as_price(value) -> float | None:
 
 
 def parse_grouped_prices(payload) -> dict[str, dict]:
-    """Día YYYY-MM-DD → {price, found_at, precision}. Solo ida y en COP.
+    """Día YYYY-MM-DD → {price}. Solo ida y en COP.
 
-    `precision` es `time` si hay `found_at` y `day` si solo está `search_date` en el enlace.
     Los ida y vuelta se descartan: no se pueden comparar con el precio de solo ida de Google.
     """
     if not isinstance(payload, dict) or payload.get("success") is False:
@@ -127,39 +98,11 @@ def parse_grouped_prices(payload) -> dict[str, dict]:
                 day = departure if _DATE_RE.fullmatch(departure) else ""
             if not day:
                 continue
-            found_at = _parse_timestamp(str(item.get("found_at") or ""))
-            precision = "time" if found_at else ""
-            if found_at is None:
-                found_at = _found_from_link(str(item.get("link") or ""))
-                precision = "day" if found_at else ""
             current = parsed.get(day)
             if current and current["price"] <= price:
                 continue
-            parsed[day] = {"price": price, "found_at": found_at, "precision": precision}
+            parsed[day] = {"price": price}
     return parsed
-
-
-def format_seen(found_at: datetime | None, precision: str = "", now: datetime | None = None) -> str:
-    """Texto corto para la línea de referencia: «hace 5 h», «hace 2 d» o «hoy»."""
-    if found_at is None:
-        return ""
-    if found_at.tzinfo is None:
-        found_at = found_at.replace(tzinfo=timezone.utc)
-    current = now or datetime.now(timezone.utc)
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=timezone.utc)
-    if precision == "day":
-        days = (current.astimezone(timezone.utc).date() - found_at.astimezone(timezone.utc).date()).days
-        if days <= 0:
-            return "hoy"
-        return f"hace {days} d"
-    seconds = (current - found_at).total_seconds()
-    if seconds < 3600:
-        return "hace <1 h"
-    hours = int(seconds // 3600)
-    if hours < 48:
-        return f"hace {hours} h"
-    return f"hace {hours // 24} d"
 
 
 def _http_get(url: str, params: dict, headers: dict, timeout: float):
@@ -250,7 +193,6 @@ def _apply_hint(item: dict, origin: str, destination: str, by_day: dict[str, dic
         return
     item["agency_hint"] = {
         "price": day["price"],
-        "seen": format_seen(day.get("found_at"), day.get("precision") or ""),
         "url": aviasales_search_url(origin, destination, flight_date),
     }
 
