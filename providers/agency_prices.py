@@ -183,13 +183,32 @@ def aviasales_search_url(origin: str, destination: str, flight_date: str) -> str
     )
 
 
-def _apply_hint(item: dict, origin: str, destination: str, by_day: dict[str, dict]) -> None:
-    """Añade `agency_hint` solo si la agencia es más barata que el precio de Google del ítem."""
+def _google_floor(group: list | None) -> float | None:
+    """Precio de Google más bajo del conjunto que se muestra (mes o fecha exacta)."""
+    prices = []
+    for item in group or []:
+        if not isinstance(item, dict):
+            continue
+        price = _as_price(item.get("price"))
+        if price is not None:
+            prices.append(price)
+    return min(prices) if prices else None
+
+
+def _apply_hint(
+    item: dict,
+    origin: str,
+    destination: str,
+    by_day: dict[str, dict],
+    floor: float | None,
+) -> None:
+    """Añade `agency_hint` solo si la agencia es más barata que el mínimo de Google del conjunto."""
     item.pop("agency_hint", None)
+    if floor is None:
+        return
     flight_date = str(item.get("flight_date") or "")[:10]
-    google = _as_price(item.get("price"))
     day = by_day.get(flight_date) if flight_date else None
-    if not day or google is None or day["price"] >= google:
+    if not day or day["price"] >= floor:
         return
     item["agency_hint"] = {
         "price": day["price"],
@@ -223,12 +242,15 @@ def annotate_results(
                 origin, destination, month, type(exc).__name__,
             )
 
+    orig = (origin or "").upper()
+    dest = (destination or "").upper()
     for group in groups:
+        floor = _google_floor(group)
         for item in group or []:
             if not isinstance(item, dict):
                 continue
             try:
-                _apply_hint(item, (origin or "").upper(), (destination or "").upper(), by_day)
+                _apply_hint(item, orig, dest, by_day, floor)
             except Exception:
                 item.pop("agency_hint", None)
 

@@ -187,6 +187,59 @@ class AgencyPriceTest(unittest.TestCase):
         self.assertNotIn("agency_hint", higher)
         self.assertNotIn("agency_hint", other_day)
 
+    def test_hint_uses_the_minimum_of_each_result_set(self):
+        config.TRAVELPAYOUTS_TOKEN = "secreto-de-prueba"
+        days = [
+            {"flight_date": "2026-12-06", "price": 180000.0},
+            {"flight_date": "2026-12-14", "price": 100230.0},
+            {"flight_date": "2026-12-23", "price": 150000.0},
+            {"flight_date": "2026-12-28", "price": 160000.0},
+        ]
+        above = _payload({
+            "2026-12-06": _ticket(217336),
+            "2026-12-14": _ticket(104730),
+            "2026-12-23": _ticket(147225),
+        })
+        with mock.patch.object(agency_prices, "_http_get", return_value=_Response(200, above)):
+            agency_prices.annotate_results("CLO", "BOG", days)
+        self.assertTrue(all("agency_hint" not in day for day in days))
+
+        agency_prices.clear_cache()
+        below = _payload({
+            "2026-12-06": _ticket(217336),
+            "2026-12-14": _ticket(104730),
+            "2026-12-23": _ticket(90000),
+        })
+        with mock.patch.object(agency_prices, "_http_get", return_value=_Response(200, below)):
+            agency_prices.annotate_results("CLO", "BOG", days)
+        hinted = [day["flight_date"] for day in days if "agency_hint" in day]
+        self.assertEqual(hinted, ["2026-12-23"])
+        self.assertEqual(days[2]["agency_hint"]["price"], 90000)
+        self.assertEqual(days[2]["price"], 150000.0)
+
+        agency_prices.clear_cache()
+        offers = [
+            {"flight_date": "2026-12-23", "price": 101360.0},
+            {"flight_date": "2026-12-23", "price": 128400.0},
+        ]
+        between = _payload({"2026-12-23": _ticket(110000)})
+        with mock.patch.object(agency_prices, "_http_get", return_value=_Response(200, between)):
+            agency_prices.annotate_results("CLO", "BOG", offers, days)
+        self.assertTrue(all("agency_hint" not in offer for offer in offers))
+        self.assertTrue(all("agency_hint" not in day for day in days))
+
+        agency_prices.clear_cache()
+        for day in days:
+            day.pop("agency_hint", None)
+        under_flight = _payload({
+            "2026-12-14": _ticket(104730),
+            "2026-12-23": _ticket(100500),
+        })
+        with mock.patch.object(agency_prices, "_http_get", return_value=_Response(200, under_flight)):
+            agency_prices.annotate_results("CLO", "BOG", offers, days)
+        self.assertTrue(all(offer.get("agency_hint", {}).get("price") == 100500 for offer in offers))
+        self.assertTrue(all("agency_hint" not in day for day in days))
+
     def test_annotate_survives_a_broken_client(self):
         config.TRAVELPAYOUTS_TOKEN = "secreto-de-prueba"
         item = {"flight_date": "2026-12-23", "price": 101360}
@@ -292,6 +345,39 @@ class AgencyUiTest(unittest.TestCase):
         self.assertNotIn("Comparar", html)
         self.assertNotIn("eDreams", html)
         self.assertNotIn("Despegar", html)
+
+    def test_guest_exact_hides_line_above_the_cheapest_flight(self):
+        month = {self.iso: {"price": 110000.0}}
+        offers = [self._offer(101360), self._offer(128400)]
+        with mock.patch.object(app_module, "search_flights_for_date", return_value=offers), \
+             mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[]), \
+             mock.patch.object(agency_prices, "fetch_agency_month", return_value=month):
+            html = self._search()
+        self.assertEqual(html.count('class="gx-card"'), 2)
+        self.assertIn("$101.360", html)
+        self.assertIn("$128.400", html)
+        self.assertNotIn("Otras webs", html)
+        self.assertNotIn('class="agency-hint"', html)
+
+    def test_guest_month_hides_line_above_the_month_minimum(self):
+        low = self._month_day(14, 100230)
+        mid = self._month_day(23, 150000)
+        high = self._month_day(6, 180000)
+        agencies = {
+            low["flight_date"]: {"price": 104730.0},
+            mid["flight_date"]: {"price": 147225.0},
+            high["flight_date"]: {"price": 217336.0},
+        }
+        label = (datetime.now() + timedelta(days=40)).strftime("%m-%Y")
+        with mock.patch.object(app_module, "search_flights_for_date") as date_search, \
+             mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[low, mid, high]), \
+             mock.patch.object(agency_prices, "fetch_agency_month", return_value=agencies):
+            html = self._search(view_mode="month", travel_date="", travel_month=label)
+        date_search.assert_not_called()
+        self.assertIn("$100.230", html)
+        self.assertNotIn("Otras webs", html)
+        self.assertNotIn('class="agency-hint"', html)
+        self.assertIn("Comprar", html)
 
     def test_guest_month_card_shows_hint_only_on_the_cheaper_day(self):
         cheap = self._month_day(8, 101360)
