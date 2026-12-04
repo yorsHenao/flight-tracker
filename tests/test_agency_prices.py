@@ -293,9 +293,9 @@ class AgencyUiTest(unittest.TestCase):
              mock.patch.object(agency_prices, "format_seen", return_value="hace 5 h"):
             html = self._search()
         self.assertIn("$101.360", html)
-        self.assertIn("Desde $76.029 en agencias · hace 5 h", html)
-        self.assertNotIn("COP en agencias", html)
-        self.assertIn("Puede haber cambiado", html)
+        self.assertIn("Otras webs desde $76.029", html)
+        self.assertIn("Precio visto en otras webs hace 5 h; puede haber cambiado.", html)
+        self.assertNotIn("en agencias", html)
         self.assertNotIn("Comparar", html)
         self.assertIn(f"https://www.aviasales.com/search/BOG{self.ddmm}CLO1?currency=cop", html)
         self.assertNotIn("despegar.com", html)
@@ -333,7 +333,9 @@ class AgencyUiTest(unittest.TestCase):
         date_search.assert_not_called()
         self.assertEqual(html.count('class="calendar-cell'), 2)
         self.assertEqual(html.count('class="agency-hint"'), 2)
-        self.assertIn("Desde $76.029 en agencias · hace 2 d", html)
+        self.assertIn("Otras webs desde $76.029", html)
+        self.assertIn("Precio visto en otras webs hace 2 d; puede haber cambiado.", html)
+        self.assertNotIn("en agencias", html)
         self.assertIn("$101.360", html)
         self.assertIn("$180.000", html)
         self.assertNotIn("Comparar", html)
@@ -366,7 +368,8 @@ class AgencyUiTest(unittest.TestCase):
              mock.patch.object(agency_prices, "format_seen", return_value="hace 5 h"):
             html = self._search()
         self.assertIn("Seguir precio", html)
-        self.assertIn("Desde $76.029 en agencias · hace 5 h", html)
+        self.assertIn("Otras webs desde $76.029", html)
+        self.assertIn("Precio visto en otras webs hace 5 h; puede haber cambiado.", html)
         self.assertNotIn("Comparar", html)
         self.assertIn("$101.360", html)
 
@@ -380,7 +383,8 @@ class AgencyUiTest(unittest.TestCase):
              mock.patch.object(agency_prices, "format_seen", return_value="hace 5 h"):
             html = self._search(view_mode="month", travel_date="", travel_month=label)
         self.assertIn("Seguir precio", html)
-        self.assertIn("Desde $76.029 en agencias · hace 5 h", html)
+        self.assertIn("Otras webs desde $76.029", html)
+        self.assertIn("Precio visto en otras webs hace 5 h; puede haber cambiado.", html)
         self.assertNotIn("Comparar", html)
         self.assertIn("$101.360", html)
 

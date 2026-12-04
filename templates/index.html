@@ -242,7 +242,7 @@
 
     {% macro aviso_agencia(hint) %}
       {% if hint and hint.price %}
-      <a class="agency-hint" href="{{ hint.url }}" target="_blank" rel="noopener noreferrer" title="Precio de referencia en agencias. Puede haber cambiado.">Desde {{ hint.price|cop|replace(' COP', '') }} en agencias{% if hint.seen %} · {{ hint.seen }}{% endif %}</a>
+      <a class="agency-hint" href="{{ hint.url }}" target="_blank" rel="noopener noreferrer" title="Precio visto en otras webs{% if hint.seen %} {{ hint.seen }}{% endif %}; puede haber cambiado.">Otras webs desde {{ hint.price|cop|replace(' COP', '') }}</a>
       {% endif %}
     {% endmacro %}
 
