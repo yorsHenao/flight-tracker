@@ -16,7 +16,6 @@ from datetime import datetime, timezone
 import requests
 
 import config
-from providers.flight_engine import build_deep_link
 
 _log = logging.getLogger("vuelos")
 
@@ -230,6 +229,17 @@ def fetch_agency_month(
     return {day: dict(info) for day, info in parsed.items()}
 
 
+def aviasales_search_url(origin: str, destination: str, flight_date: str) -> str:
+    """Búsqueda de solo ida en Aviasales para la línea de referencia."""
+    parts = (flight_date or "")[:10].split("-")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return "https://www.aviasales.com/"
+    return (
+        f"https://www.aviasales.com/search/{origin.upper()}{parts[2]}{parts[1]}{destination.upper()}1"
+        f"?currency=cop"
+    )
+
+
 def _apply_hint(item: dict, origin: str, destination: str, by_day: dict[str, dict]) -> None:
     """Añade `agency_hint` solo si la agencia es más barata que el precio de Google del ítem."""
     item.pop("agency_hint", None)
@@ -241,7 +251,7 @@ def _apply_hint(item: dict, origin: str, destination: str, by_day: dict[str, dic
     item["agency_hint"] = {
         "price": day["price"],
         "seen": format_seen(day.get("found_at"), day.get("precision") or ""),
-        "url": build_deep_link("aviasales", origin, destination, flight_date),
+        "url": aviasales_search_url(origin, destination, flight_date),
     }
 
 

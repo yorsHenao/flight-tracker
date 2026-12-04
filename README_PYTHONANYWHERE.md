@@ -1,6 +1,6 @@
 # Mis Vuelos (`vuelos_tracker`) — Guía para PythonAnywhere
 
-Sistema web autónomo en Python + Flask + SQLite para monitorear precios reales de vuelos en **Google Flights** (fuente de precios reales y de las alertas), con enlaces para abrir la misma búsqueda en **Kayak, Skyscanner, Booking, Aviasales, Despegar y eDreams** y, si configuras `TRAVELPAYOUTS_TOKEN`, una referencia de tarifas de agencia cuando es más baja que Google. Los filtros por aerolínea (Avianca, LATAM, JetSMART, Wingo) se aplican sobre los resultados de Google. Pensado para una cuenta de **PythonAnywhere** (< 1 MB en disco).
+Sistema web autónomo en Python + Flask + SQLite para monitorear precios reales de vuelos en **Google Flights** (fuente de precios reales y de las alertas), con enlaces para abrir la misma búsqueda en **Kayak, Skyscanner y Booking** y filtros por aerolínea (Avianca, LATAM, JetSMART, Wingo) sobre los resultados de Google. Si configuras `TRAVELPAYOUTS_TOKEN`, una línea de referencia aparece cuando una tarifa de agencia en caché es más baja. Pensado para una cuenta de **PythonAnywhere** (< 1 MB en disco).
 
 ---
 
@@ -38,7 +38,7 @@ Sin precios reales (Google Flights no responde), la app no guarda precios invent
 
 ### Precios de referencia en agencias (opcional)
 
-Google Flights no publica las tarifas de agencias. Con un token gratis de [Travelpayouts](https://www.travelpayouts.com/) la app hace **una** consulta por ruta y mes a `api.travelpayouts.com` (cabecera `X-Access-Token`, variable `TRAVELPAYOUTS_TOKEN`) y, si ese caché tiene un precio **más bajo** que el de Google para ese día, muestra una línea secundaria: «Desde $X en agencias · hace N h». Enlaza a la búsqueda de Aviasales de esa ruta y fecha. Es una referencia: el dato puede tener horas o días y no está garantizado. Cada día y cada resultado tiene un botón «Comparar» que abre Skyscanner, Kayak, Aviasales, Despegar, eDreams y Booking.
+Google Flights no publica las tarifas de agencias. Con un token gratis de [Travelpayouts](https://www.travelpayouts.com/) la app hace **una** consulta por ruta y mes a `api.travelpayouts.com` (cabecera `X-Access-Token`, variable `TRAVELPAYOUTS_TOKEN`) y, si ese caché tiene un precio **más bajo** que el de Google para ese día, muestra una línea secundaria: «Desde $X en agencias · hace N h». Enlaza a la búsqueda de Aviasales de esa ruta y fecha. Es una referencia: el dato puede tener horas o días y no está garantizado. El resto de la tarjeta no cambia.
 
 Las alertas y el seguimiento **no** usan ese precio. Siguen con el precio en vivo de Google.
 

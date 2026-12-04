@@ -40,13 +40,7 @@ from database import (
 from notifier import send_test_email, format_cop, format_date_dmy, format_month_my, notify_lowest_price
 from providers.agency_prices import annotate_results, annotate_searches
 from providers.airport_resolver import resolve_location, list_popular_suggestions, display_city, LocationNotFound, list_all_location_labels
-from providers.flight_engine import (
-    PORTALS,
-    agency_compare_links,
-    build_deep_link,
-    search_flights_for_date,
-    generate_monthly_calendar_offers,
-)
+from providers.flight_engine import PORTALS, build_deep_link, search_flights_for_date, generate_monthly_calendar_offers
 from scheduler_task import run_check_for_search, run_all_active_searches
 from security import (
     ValidationError,
@@ -106,7 +100,6 @@ def inject_template_globals():
         "format_date_dmy": format_date_dmy,
         "format_month_my": format_month_my,
         "build_deep_link": build_deep_link,
-        "agency_links": agency_compare_links,
     }
 
 

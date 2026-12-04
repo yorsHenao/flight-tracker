@@ -296,16 +296,10 @@ class AgencyUiTest(unittest.TestCase):
         self.assertIn("Desde $76.029 en agencias · hace 5 h", html)
         self.assertNotIn("COP en agencias", html)
         self.assertIn("Puede haber cambiado", html)
-        self.assertIn('class="agency-menu-btn"', html)
-        self.assertIn('aria-expanded="false"', html)
-        self.assertIn('aria-haspopup="menu"', html)
-        self.assertIn('class="agency-menu-pop" role="menu" hidden', html)
-        self.assertIn("1 adulto", html)
-        self.assertIn("Abre la misma búsqueda en esa página", html)
-        self.assertNotIn("Comparar en agencias", html)
+        self.assertNotIn("Comparar", html)
         self.assertIn(f"https://www.aviasales.com/search/BOG{self.ddmm}CLO1?currency=cop", html)
-        self.assertIn(f"despegar.com.co/shop/flights/results/oneway/BOG/CLO/{self.iso}/1/0/0", html)
-        self.assertIn(f"type=O;from=BOG;to=CLO;dep={self.iso};adults=1", html)
+        self.assertNotIn("despegar.com", html)
+        self.assertNotIn("edreams.com", html)
         self.assertIn("skyscanner.com.co", html)
         self.assertIn("adultsv2=1", html)
         self.assertIn("kayak.com.co/flights/BOG-CLO/", html)
@@ -322,10 +316,9 @@ class AgencyUiTest(unittest.TestCase):
         self.assertIn("$70.000", html)
         self.assertNotIn('class="agency-hint"', html)
         self.assertNotIn("76.029", html)
-        self.assertIn('class="agency-menu-btn"', html)
-        self.assertIn('hidden', html)
-        self.assertIn("eDreams", html)
-        self.assertIn("Despegar", html)
+        self.assertNotIn("Comparar", html)
+        self.assertNotIn("eDreams", html)
+        self.assertNotIn("Despegar", html)
 
     def test_guest_month_card_shows_hint_only_on_the_cheaper_day(self):
         cheap = self._month_day(8, 101360)
@@ -343,8 +336,7 @@ class AgencyUiTest(unittest.TestCase):
         self.assertIn("Desde $76.029 en agencias · hace 2 d", html)
         self.assertIn("$101.360", html)
         self.assertIn("$180.000", html)
-        self.assertEqual(html.count('class="agency-menu-btn"'), 2)
-        self.assertIn("1 adulto", html)
+        self.assertNotIn("Comparar", html)
         self.assertIn("https://www.google.com/travel/flights?tfs=dia8", html)
         self.assertIn(
             f"aviasales.com/search/BOG{cheap['flight_date'][8:10]}{cheap['flight_date'][5:7]}CLO1",
@@ -358,7 +350,7 @@ class AgencyUiTest(unittest.TestCase):
             html = self._search()
         self.assertIn("$101.360", html)
         self.assertNotIn('class="agency-hint"', html)
-        self.assertIn('class="agency-menu-btn"', html)
+        self.assertNotIn("Comparar", html)
         self.assertIn("Comprar", html)
 
     def test_logged_in_exact_and_month_show_the_same_reference(self):
@@ -375,7 +367,7 @@ class AgencyUiTest(unittest.TestCase):
             html = self._search()
         self.assertIn("Seguir precio", html)
         self.assertIn("Desde $76.029 en agencias · hace 5 h", html)
-        self.assertIn('class="agency-menu-btn"', html)
+        self.assertNotIn("Comparar", html)
         self.assertIn("$101.360", html)
 
         app_module.search_jobs.reset()
@@ -389,7 +381,7 @@ class AgencyUiTest(unittest.TestCase):
             html = self._search(view_mode="month", travel_date="", travel_month=label)
         self.assertIn("Seguir precio", html)
         self.assertIn("Desde $76.029 en agencias · hace 5 h", html)
-        self.assertIn('aria-expanded="false"', html)
+        self.assertNotIn("Comparar", html)
         self.assertIn("$101.360", html)
 
 

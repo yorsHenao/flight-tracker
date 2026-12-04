@@ -245,22 +245,6 @@
       <a class="agency-hint" href="{{ hint.url }}" target="_blank" rel="noopener noreferrer" title="Precio de referencia en agencias. Puede haber cambiado.">Desde {{ hint.price|cop|replace(' COP', '') }} en agencias{% if hint.seen %} · {{ hint.seen }}{% endif %}</a>
       {% endif %}
     {% endmacro %}
-    {% macro comparar_agencias(orig, dest, flight_date) %}
-      {% if orig and dest and flight_date %}
-      {% set _meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'] %}
-      {% set _p = (flight_date or '').split('-') %}
-      <div class="agency-menu">
-        <button type="button" class="agency-menu-btn" aria-expanded="false" aria-haspopup="menu">Comparar <span class="agency-caret" aria-hidden="true"></span></button>
-        <div class="agency-menu-pop" role="menu" hidden>
-          <p class="agency-menu-head">{{ orig }} → {{ dest }}{% if _p|length == 3 %} · {{ _p[2]|int }} {{ _meses[_p[1]|int - 1] }}{% endif %} · 1 adulto</p>
-          {% for link in agency_links(orig, dest, flight_date) %}
-          <a role="menuitem" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"><span>{{ link.name }}</span><span aria-hidden="true">↗</span></a>
-          {% endfor %}
-          <p class="agency-menu-foot">Abre la misma búsqueda en esa página</p>
-        </div>
-      </div>
-      {% endif %}
-    {% endmacro %}
 
     {% if guest %}
     {% if preview %}
@@ -289,10 +273,7 @@
           <div class="cell-price tabular">{{ day.price|cop }}</div>
           {{ aviso_agencia(day.agency_hint) }}
           <div class="cell-airline">{{ day.airline }}</div>
-          <div class="cell-links">
-            <a href="{{ day.deep_link }}" class="cell-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
-            {{ comparar_agencias(preview.origin_iata, preview.destination_iata, day.flight_date) }}
-          </div>
+          <a href="{{ day.deep_link }}" class="cell-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
         </div>
         {% endfor %}
       </div>
@@ -319,10 +300,7 @@
           <div class="gx-price tabular">{{ o.price|cop }}</div>
           {{ aviso_agencia(o.agency_hint) }}
           <div class="gx-meta">{{ o.airline }} · {{ 'Directo' if o.is_direct else (o.layover_info or 'Con escala') }}{% if o.departure_time %} · {{ o.departure_time }}{% if o.arrival_time %} – {{ o.arrival_time }}{% endif %}{% endif %}</div>
-          <div class="gx-actions">
-            <a href="{{ o.deep_link }}" class="gx-book" target="_blank" rel="noopener noreferrer" data-main-buy-btn data-buy-label="Comprar">Comprar</a>
-            {{ comparar_agencias(preview.origin_iata, preview.destination_iata, card_date) }}
-          </div>
+          <a href="{{ o.deep_link }}" class="gx-book" target="_blank" rel="noopener noreferrer" data-main-buy-btn data-buy-label="Comprar">Comprar</a>
         </article>
         {% endfor %}
       </div>
@@ -409,7 +387,6 @@
           <div class="cell-actions">
             {{ seguir_precio(day.flight_date) }}
             <a href="{{ day.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
-            {{ comparar_agencias(preview.origin_iata, preview.destination_iata, day.flight_date) }}
           </div>
         </div>
         {% endfor %}
@@ -447,7 +424,6 @@
           <div class="f-buy-actions">
             {{ seguir_precio(o.flight_date or preview.travel_date) }}
             <a href="{{ o.deep_link }}" class="btn-buy-flight primary-buy" target="_blank" rel="noopener noreferrer">Comprar →</a>
-            {{ comparar_agencias(preview.origin_iata, preview.destination_iata, o.flight_date or preview.travel_date) }}
           </div>
         </div>
       </div>
@@ -738,7 +714,6 @@
                          data-main-buy-btn>
                         Comprar →
                       </a>
-                      {{ comparar_agencias(s.origin_iata, s.destination_iata, offer.flight_date or s.travel_date) }}
                     </div>
                   </div>
                 </div>
@@ -786,12 +761,9 @@
                   <div class="cell-price tabular">{{ day.price|cop }}</div>
                   {{ aviso_agencia(day.agency_hint) }}
                   <div class="cell-airline">{{ day.airline }}</div>
-                  <div class="cell-links">
-                    <a href="{{ day.deep_link }}" target="_blank" rel="noopener noreferrer" class="cell-buy">
-                      Reservar →
-                    </a>
-                    {{ comparar_agencias(s.origin_iata, s.destination_iata, day.flight_date) }}
-                  </div>
+                  <a href="{{ day.deep_link }}" target="_blank" rel="noopener noreferrer" class="cell-buy">
+                    Reservar →
+                  </a>
                 </div>
               {% endfor %}
             </div>
