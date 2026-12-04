@@ -38,7 +38,7 @@ Sin precios reales (Google Flights no responde), la app no guarda precios invent
 
 ### Precios de referencia en agencias (opcional)
 
-Google Flights no publica las tarifas de agencias. Con un token gratis de [Travelpayouts](https://www.travelpayouts.com/) la app hace **una** consulta por ruta y mes a `api.travelpayouts.com` (cabecera `X-Access-Token`, variable `TRAVELPAYOUTS_TOKEN`) y, si ese caché tiene un precio **más bajo** que el de Google para ese día, muestra una línea secundaria: «Desde $X en agencias · visto hace N h/d». Enlaza a la búsqueda de Aviasales de esa ruta y fecha. Es una referencia: el dato puede tener horas o días y no está garantizado. Cada día y cada resultado también tiene «Comparar en agencias» (Skyscanner, Kayak, Aviasales, Despegar, eDreams y Booking).
+Google Flights no publica las tarifas de agencias. Con un token gratis de [Travelpayouts](https://www.travelpayouts.com/) la app hace **una** consulta por ruta y mes a `api.travelpayouts.com` (cabecera `X-Access-Token`, variable `TRAVELPAYOUTS_TOKEN`) y, si ese caché tiene un precio **más bajo** que el de Google para ese día, muestra una línea secundaria: «Desde $X en agencias · hace N h». Enlaza a la búsqueda de Aviasales de esa ruta y fecha. Es una referencia: el dato puede tener horas o días y no está garantizado. Cada día y cada resultado tiene un botón «Comparar» que abre Skyscanner, Kayak, Aviasales, Despegar, eDreams y Booking.
 
 Las alertas y el seguimiento **no** usan ese precio. Siguen con el precio en vivo de Google.
 

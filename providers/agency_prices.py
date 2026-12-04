@@ -141,7 +141,7 @@ def parse_grouped_prices(payload) -> dict[str, dict]:
 
 
 def format_seen(found_at: datetime | None, precision: str = "", now: datetime | None = None) -> str:
-    """Texto corto: «visto hace 5 h», «visto hace 2 d» o «visto hoy»."""
+    """Texto corto para la línea de referencia: «hace 5 h», «hace 2 d» o «hoy»."""
     if found_at is None:
         return ""
     if found_at.tzinfo is None:
@@ -152,15 +152,15 @@ def format_seen(found_at: datetime | None, precision: str = "", now: datetime | 
     if precision == "day":
         days = (current.astimezone(timezone.utc).date() - found_at.astimezone(timezone.utc).date()).days
         if days <= 0:
-            return "visto hoy"
-        return f"visto hace {days} d"
+            return "hoy"
+        return f"hace {days} d"
     seconds = (current - found_at).total_seconds()
     if seconds < 3600:
-        return "visto hace <1 h"
+        return "hace <1 h"
     hours = int(seconds // 3600)
     if hours < 48:
-        return f"visto hace {hours} h"
-    return f"visto hace {hours // 24} d"
+        return f"hace {hours} h"
+    return f"hace {hours // 24} d"
 
 
 def _http_get(url: str, params: dict, headers: dict, timeout: float):

@@ -266,7 +266,7 @@ def build_google_flights_booking_url(
 
 
 # Buscadores con la ruta, la fecha, 1 adulto y económica precargadas cuando el sitio lo permite.
-# El orden es el de «Comparar en agencias». No son fuente de precio: el precio mostrado
+# El orden es el del menú «Comparar». No son fuente de precio: el precio mostrado
 # sigue saliendo de Google Flights.
 AGENCY_COMPARE_SITES = (
     ("skyscanner", "Skyscanner"),

@@ -352,6 +352,83 @@
     });
   });
 
+  // Menú «Comparar»: cerrado no cambia la altura; se cierra al tocar fuera o con Esc.
+  (function () {
+    var menus = document.querySelectorAll(".agency-menu");
+    if (!menus.length) return;
+    menus.forEach(function (menu, i) {
+      var btn = menu.querySelector(".agency-menu-btn");
+      var pop = menu.querySelector(".agency-menu-pop");
+      if (!btn || !pop) return;
+      var id = "agency-menu-" + i;
+      pop.id = id;
+      btn.setAttribute("aria-controls", id);
+    });
+    function closeAll() {
+      menus.forEach(function (menu) {
+        menu.classList.remove("is-open");
+        var btn = menu.querySelector(".agency-menu-btn");
+        var pop = menu.querySelector(".agency-menu-pop");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+        if (pop) {
+          pop.hidden = true;
+          pop.style.top = "";
+          pop.style.bottom = "";
+          pop.style.left = "";
+          pop.style.right = "";
+        }
+      });
+    }
+    function place(pop) {
+      pop.style.top = "";
+      pop.style.bottom = "";
+      pop.style.left = "auto";
+      pop.style.right = "0";
+      var rect = pop.getBoundingClientRect();
+      var margin = 8;
+      if (rect.left < margin) {
+        pop.style.right = "auto";
+        pop.style.left = "0";
+        rect = pop.getBoundingClientRect();
+      }
+      if (rect.right > window.innerWidth - margin) {
+        pop.style.left = "auto";
+        pop.style.right = "0";
+        rect = pop.getBoundingClientRect();
+      }
+      if (rect.bottom > window.innerHeight - margin) {
+        pop.style.top = "auto";
+        pop.style.bottom = "calc(100% + 8px)";
+      }
+    }
+    function openMenu(menu) {
+      var btn = menu.querySelector(".agency-menu-btn");
+      var pop = menu.querySelector(".agency-menu-pop");
+      menu.classList.add("is-open");
+      btn.setAttribute("aria-expanded", "true");
+      pop.hidden = false;
+      place(pop);
+    }
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest && e.target.closest(".agency-menu-btn");
+      if (btn) {
+        var menu = btn.closest(".agency-menu");
+        var wasOpen = btn.getAttribute("aria-expanded") === "true";
+        closeAll();
+        if (!wasOpen) openMenu(menu);
+        return;
+      }
+      if (e.target.closest && e.target.closest(".agency-menu-pop a")) {
+        closeAll();
+        return;
+      }
+      if (!e.target.closest || !e.target.closest(".agency-menu")) closeAll();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeAll();
+    });
+  })();
+
   // Evitar doble envío (doble clic) en todos los formularios POST
   document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(function (form) {
     form.addEventListener("submit", function (e) {
