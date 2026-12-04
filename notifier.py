@@ -296,7 +296,7 @@ def notify_lowest_price(
     return alert_record
 
 
-TEST_EMAIL_NOTICE = "Este es un correo de prueba. Los datos son de ejemplo y no corresponden a un precio real."
+TEST_EMAIL_NOTICE = "Este es un correo de prueba."
 
 
 def send_test_email(to_email: str) -> bool:

@@ -211,14 +211,14 @@ def register():
             return render_template("login.html", mode="register"), 400
 
         if not hmac.compare_digest(invite_code, config.INVITATION_CODE):
-            msg = "Código de invitación inválido. El registro es privado."
+            msg = "El código no es válido."
             if _wants_json():
                 return jsonify({"ok": False, "error": msg}), 403
             flash(msg, "error")
             return render_template("login.html", mode="register"), 403
 
         if config.INVITE_MAX_USES > 0 and invite_uses(invite_code) >= config.INVITE_MAX_USES:
-            msg = "Este código de invitación ya alcanzó su límite de usos. Pide uno nuevo al administrador."
+            msg = "Ese código ya no se puede usar."
             if _wants_json():
                 return jsonify({"ok": False, "error": msg}), 403
             flash(msg, "error")
@@ -240,7 +240,7 @@ def register():
         session["email"] = user["email"]
         get_csrf_token()
 
-        flash("Cuenta creada con éxito. Bienvenido a tu radar privado de vuelos.", "success")
+        flash("Cuenta creada. Ya puedes seguir precios.", "success")
         if _wants_json():
             return jsonify({"ok": True, "user": user["username"]}), 201
         return redirect(url_for("dashboard"))
@@ -519,7 +519,7 @@ def _guest_preview_search(client_ip: str):
     """Búsqueda de invitado: precios reales en vivo, sin guardar en la base de datos ni enviar correos."""
     if not rate_limiter.is_allowed(f"guest_search:{client_ip}", max_requests=GUEST_SEARCH_LIMIT,
                                    window_seconds=GUEST_SEARCH_WINDOW):
-        flash(f"Llegaste al límite de {GUEST_SEARCH_LIMIT} búsquedas por hora como invitado. "
+        flash(f"Puedes buscar hasta {GUEST_SEARCH_LIMIT} veces por hora. "
               "Intenta más tarde o crea una cuenta.", "error")
         return redirect(url_for("dashboard"))
     try:
@@ -670,7 +670,7 @@ def manual_check_search(search_id: int):
         return redirect(url_for("dashboard"))
 
     if s["status"] != "activa":
-        msg = "Solo se pueden escanear búsquedas en estado Activa."
+        msg = "Solo puedes actualizar una ruta activa."
         if _wants_json():
             return jsonify({"ok": False, "error": msg}), 400
         flash(msg, "error")
@@ -757,7 +757,7 @@ def simulate_price_drop(search_id: int):
 
     flash(
         f"Nuevo mínimo detectado en {updated['origin_iata']} a {updated['destination_iata']}: "
-        f"{format_cop(updated['best_price'])} en {updated['best_provider']}. Aviso de prueba registrado (sin correo).",
+        f"{format_cop(updated['best_price'])}. Aviso de prueba registrado.",
         "success",
     )
     return redirect(url_for("dashboard"))
@@ -786,7 +786,7 @@ def manual_check_all():
     if count == 0:
         flash("No hay búsquedas activas en este momento para actualizar.", "error")
     else:
-        flash(f"Se verificaron {count} búsquedas activas en todos los portales.", "success")
+        flash(f"Se actualizaron {count} rutas.", "success")
     return redirect(url_for("dashboard"))
 
 
@@ -811,7 +811,7 @@ def change_search_status(search_id: int):
     if raw_action not in action_map:
         if _wants_json():
             return jsonify({"ok": False, "error": "Acción no válida."}), 400
-        flash("Acción de estado no válida.", "error")
+        flash("No se pudo cambiar la ruta.", "error")
         return redirect(url_for("dashboard"))
 
     new_status = action_map[raw_action]
@@ -925,7 +925,7 @@ def send_admin_test_email():
     elif send_test_email(email):
         flash(f"Correo de prueba enviado a {email}.", "success")
     else:
-        flash("No se pudo enviar el correo de prueba. Revisa la configuración SMTP del archivo .env.", "error")
+        flash("No se pudo enviar el correo de prueba.", "error")
     return redirect(url_for("dashboard"))
 
 

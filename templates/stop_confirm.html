@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Seguimiento finalizado · Radar de Vuelos</title>
+  <title>Seguimiento finalizado · Mis Vuelos</title>
   <link rel="stylesheet" href="{{ asset('styles.css') }}" />
 </head>
 <body>
@@ -21,7 +21,7 @@
         </div>
         <h1 class="auth-title">{{ error }}</h1>
         <p class="auth-subtitle" style="margin-bottom: 24px;">
-          Verifica el enlace o ingresa directamente a tu panel de control.
+          El enlace no sirve. Vuelve a Mis Vuelos.
         </p>
       {% else %}
         <div style="margin-bottom: 10px;">
@@ -35,7 +35,7 @@
         </p>
       {% endif %}
       <a href="{{ url_for('dashboard') }}" class="btn btn-primary" style="width: 100%; padding: 11px 18px;">
-        Volver al panel de vuelos
+        Volver a Mis Vuelos
       </a>
     </div>
   </div>

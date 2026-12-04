@@ -72,12 +72,12 @@ def check_no_injection(raw_value: str, field_name: str = "Campo") -> str:
 
     if FORBIDDEN_CHARS_REGEX.search(cleaned):
         raise ValidationError(
-            f"{field_name} contiene caracteres no permitidos por seguridad."
+            f"{field_name} tiene un carácter que no podemos aceptar."
         )
 
     if INJECTION_KEYWORDS_REGEX.search(cleaned):
         raise ValidationError(
-            f"{field_name} fue rechazado por contener patrones no válidos."
+            f"{field_name} no es válido."
         )
 
     return cleaned
@@ -271,7 +271,7 @@ def validate_stop_token(token: str) -> str:
     """Valida el token único para detener búsquedas."""
     cleaned = check_no_injection(token or "", "Token")
     if not TOKEN_REGEX.match(cleaned):
-        raise ValidationError("Token de seguridad inválido.")
+        raise ValidationError("El enlace no es válido.")
     return cleaned
 
 
