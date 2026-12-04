@@ -1,6 +1,7 @@
 import hmac
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -125,6 +126,16 @@ def fecha_filter(value):
 @app.template_filter("mes")
 def mes_filter(value):
     return format_month_my(value)
+
+
+# El número de vuelo viaja dentro del nombre guardado, p. ej. "Wingo (P5 7511)".
+# La interfaz muestra solo la aerolínea. El dato, los enlaces y los correos no cambian.
+_FLIGHT_NUMBER_SUFFIX = re.compile(r"\s+\([A-Z0-9]{1,3}\s+\d{1,5}\)\s*$")
+
+
+@app.template_filter("aerolinea")
+def aerolinea_filter(value):
+    return _FLIGHT_NUMBER_SUFFIX.sub("", str(value or "").strip())
 
 
 def _wants_json() -> bool:
