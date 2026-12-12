@@ -298,7 +298,8 @@ def create_search(
 
 
 def find_duplicate_search(user_id: int, origin_iata: str, destination_iata: str,
-                          travel_date: str, stop_filter: str, db_path: str | None = None) -> dict | None:
+                          travel_date: str, travel_month: str, stop_filter: str,
+                          db_path: str | None = None) -> dict | None:
     """Devuelve una ruta igual que siga vigente (activa o en pausa), si existe."""
     conn = get_connection(db_path)
     try:
@@ -306,10 +307,11 @@ def find_duplicate_search(user_id: int, origin_iata: str, destination_iata: str,
             """
             SELECT * FROM searches
             WHERE user_id = ? AND origin_iata = ? AND destination_iata = ?
-              AND travel_date = ? AND stop_filter = ? AND status IN ('activa', 'pausada')
+              AND travel_date = ? AND travel_month = ? AND stop_filter = ?
+              AND status IN ('activa', 'pausada')
             LIMIT 1
             """,
-            (user_id, origin_iata, destination_iata, travel_date, stop_filter),
+            (user_id, origin_iata, destination_iata, travel_date, travel_month, stop_filter),
         ).fetchone()
         return dict(row) if row else None
     finally:
@@ -331,7 +333,7 @@ def expire_due_searches(db_path: str | None = None) -> int:
                 UPDATE searches
                 SET status = 'finalizada'
                 WHERE status IN ('activa', 'pausada')
-                  AND (expires_at <= ? OR (travel_date IS NOT NULL AND travel_date < ?))
+                  AND (expires_at <= ? OR (travel_date IS NOT NULL AND travel_date != '' AND travel_date < ?))
                 """,
                 (now_str, now_str[:10]),
             )
@@ -520,28 +522,30 @@ def save_search_results(
     db_path: str | None = None,
 ) -> dict:
     """
-    Guarda las ofertas de la fecha seleccionada y el calendario del mes completo,
-    actualizando el mejor precio general, el mejor precio directo y el mejor precio con escala.
+    Guarda las ofertas del alcance seguido y el calendario mensual para mostrar.
+    El alcance puede ser una fecha exacta o el mes completo.
     """
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = get_connection(db_path)
     try:
-        # El calendario del mes solo informa. El precio vigilado, el enlace y la
-        # comparación salen de la fecha elegida (y de la vuelta, si existe).
-        # Si esa fecha no tiene tarifa, no se usa el día más barato del mes.
+        # El seguimiento por fecha usa solo esa fecha; el seguimiento mensual
+        # usa la oferta diaria más baja de todo el calendario consultado.
         search_row = conn.execute("SELECT * FROM searches WHERE id = ?", (search_id,)).fetchone()
         search_dict = dict(search_row) if search_row else {}
-        exact_offers = [o for o in date_offers if offer_matches_tracked_date(o, search_dict)]
-        best_overall = min(exact_offers, key=lambda x: x["price"]) if exact_offers else None
-        direct_candidates = [o for o in exact_offers if o.get("is_direct")]
-        layover_candidates = [o for o in exact_offers if not o.get("is_direct")]
+        if search_dict.get("travel_date"):
+            tracked_offers = [o for o in date_offers if offer_matches_tracked_date(o, search_dict)]
+        else:
+            tracked_offers = monthly_offers
+        best_overall = min(tracked_offers, key=lambda x: x["price"]) if tracked_offers else None
+        direct_candidates = [o for o in tracked_offers if o.get("is_direct")]
+        layover_candidates = [o for o in tracked_offers if not o.get("is_direct")]
 
         best_direct_price = min((o["price"] for o in direct_candidates), default=None)
         best_layover_price = min((o["price"] for o in layover_candidates), default=None)
 
         with conn:
             conn.execute("DELETE FROM offers WHERE search_id = ?", (search_id,))
-            for o in exact_offers:
+            for o in (tracked_offers if search_dict.get("travel_date") else []):
                 conn.execute(
                     """
                     INSERT INTO offers (

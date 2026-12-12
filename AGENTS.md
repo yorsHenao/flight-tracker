@@ -24,7 +24,7 @@ Copy-Item .env.example .env
 python app.py
 ```
 
-Abre http://localhost:5000. Pruebas: `python -m pytest tests` (79 pasan a la fecha).
+Abre http://localhost:5000. Pruebas: `python -m pytest tests`.
 
 ## Variables
 

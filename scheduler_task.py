@@ -37,9 +37,8 @@ def run_check_for_search(
     db_path: str | None = None,
 ) -> dict | None:
     """
-    Ejecuta la búsqueda completa (fecha elegida + calendario de todo el mes).
-    El calendario solo se muestra. La alerta, el enlace y el precio de referencia
-    salen de la fecha elegida (y de la vuelta, si el registro la tiene).
+    Consulta una fecha exacta o el mes completo, según el seguimiento guardado.
+    Las alertas usan la tarifa mínima de Google Flights para ese alcance.
     """
     expire_due_searches(db_path)
     search_row = get_search_by_id(search_id, db_path=db_path)
@@ -49,16 +48,18 @@ def run_check_for_search(
     previous_best = search_row.get("best_price")
     seed = jitter_seed or datetime.now().strftime("%Y-%m-%d-%H-%M")
 
-    # 1. Buscar ofertas reales en vivo para la fecha seleccionada
-    date_offers = search_flights_for_date(
-        origin_input=search_row["origin_input"],
-        destination_input=search_row["destination_input"],
-        flight_date=search_row["travel_date"],
-        stop_filter=search_row["stop_filter"],
-        jitter_seed=seed,
-        attempt_live=attempt_live,
-        bypass_cache=bypass_cache,
-    )
+    # 1. Buscar la fecha seleccionada si es un seguimiento exacto
+    date_offers = []
+    if search_row.get("travel_date"):
+        date_offers = search_flights_for_date(
+            origin_input=search_row["origin_input"],
+            destination_input=search_row["destination_input"],
+            flight_date=search_row["travel_date"],
+            stop_filter=search_row["stop_filter"],
+            jitter_seed=seed,
+            attempt_live=attempt_live,
+            bypass_cache=bypass_cache,
+        )
 
     # 2. Buscar mejores precios reales día por día dentro del rango del mes
     monthly_offers = generate_monthly_calendar_offers(
