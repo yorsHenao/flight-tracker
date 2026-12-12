@@ -1,7 +1,7 @@
-"""La alerta y el precio de referencia solo usan la fecha elegida.
+"""Comprueba alertas de fecha exacta y seguimiento del mínimo mensual.
 
-El día más barato del mes se guarda para mostrarlo, pero no dispara avisos,
-no entra en el enlace y no sustituye el mínimo de la fecha vigilada.
+El seguimiento exacto se limita a su fecha; el seguimiento mensual usa el
+mínimo de Google Flights del calendario.
 """
 import os
 import sys
@@ -150,6 +150,24 @@ class ExactDateAlertTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def _create_month_search(self):
+        return create_search(
+            user_id=self.user["id"],
+            origin_input="Bogotá, Colombia (BOG)",
+            origin_iata="BOG",
+            origin_label="Bogotá, Colombia (BOG)",
+            destination_input="Madrid, España (MAD)",
+            destination_iata="MAD",
+            destination_label="Madrid, España (MAD)",
+            travel_date="",
+            travel_month="2026-12",
+            stop_filter="direct",
+            target_price=None,
+            notify_email="ana@example.com",
+            tracking_days=40,
+            db_path=self.db,
+        )
+
     def test_cheaper_month_does_not_trigger_or_replace_exact_baseline(self):
         self._set_baseline(500_000)
         monthly = [
@@ -202,6 +220,56 @@ class ExactDateAlertTest(unittest.TestCase):
         self.assertEqual(alert["deep_link"], EXACT_LINK)
         self.assertIsNone(alert["previous_best"])
         self.assertEqual(self._row()["best_price"], 500_000)
+
+    def test_month_tracking_alerts_only_for_monthly_lowest_and_uses_its_date(self):
+        search = self._create_month_search()
+        low = _month(OTHER, 90_000, OTHER_LINK)
+        higher = _month(EXACT, 120_000, EXACT_LINK)
+
+        with mock.patch.object(scheduler_task, "search_flights_for_date") as date_search, \
+             mock.patch.object(scheduler_task, "generate_monthly_calendar_offers", return_value=[higher, low]), \
+             mock.patch.object(notifier, "deliver_email", return_value=True) as mail:
+            first = scheduler_task.run_check_for_search(search["id"], db_path=self.db)
+            self.assertEqual(first["best_overall"]["price"], 90_000)
+            self.assertEqual(first["alert_created"]["flight_date"], OTHER)
+            date_search.assert_not_called()
+            mail.assert_called_once()
+            first_email = mail.call_args.kwargs
+            self.assertIn(OTHER_LINK, first_email["plain_text"])
+            self.assertNotIn(EXACT_LINK, first_email["plain_text"])
+
+            second = scheduler_task.run_check_for_search(
+                search["id"], db_path=self.db,
+            )
+            self.assertIsNone(second["alert_created"])
+
+        lower = _month(EXACT, 85_000, EXACT_LINK)
+        with mock.patch.object(scheduler_task, "search_flights_for_date") as date_search, \
+             mock.patch.object(scheduler_task, "generate_monthly_calendar_offers", return_value=[higher, lower]), \
+             mock.patch.object(notifier, "deliver_email", return_value=True) as mail:
+            result = scheduler_task.run_check_for_search(search["id"], db_path=self.db)
+        date_search.assert_not_called()
+        self.assertEqual(result["best_overall"]["price"], 85_000)
+        self.assertEqual(result["alert_created"]["flight_date"], EXACT)
+        self.assertEqual(result["alert_created"]["deep_link"], EXACT_LINK)
+        mail.assert_called_once()
+        conn = get_connection(self.db)
+        try:
+            row = dict(conn.execute(
+                "SELECT * FROM searches WHERE id = ?", (search["id"],)
+            ).fetchone())
+        finally:
+            conn.close()
+        self.assertEqual(row["best_price"], 85_000)
+        self.assertEqual(row["best_flight_date"], EXACT)
+        self.assertEqual(row["best_url"], EXACT_LINK)
+        shown = next(
+            item for item in get_user_searches(self.user["id"], db_path=self.db)
+            if item["id"] == search["id"]
+        )
+        self.assertEqual(shown["cheapest_month_day"]["flight_date"], EXACT)
+        self.assertEqual(shown["cheapest_month_day"]["price"], 85_000)
+        self.assertEqual(shown["offers"], [])
 
     def test_exact_date_drop_alerts_with_exact_offer_only(self):
         self._set_baseline(500_000)

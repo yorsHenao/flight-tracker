@@ -425,7 +425,7 @@ class AgencyUiTest(unittest.TestCase):
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[]), \
              mock.patch.object(agency_prices, "fetch_agency_month", return_value=month):
             html = self._search()
-        self.assertIn("Seguir precio", html)
+        self.assertIn("Seguir esta ruta", html)
         self.assertIn("Otras webs desde $76.029", html)
         self.assertIn("Precio visto en otras webs; puede variar.", html)
         self.assertNotIn("hace ", html)
@@ -440,7 +440,7 @@ class AgencyUiTest(unittest.TestCase):
              mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[cheap]), \
              mock.patch.object(agency_prices, "fetch_agency_month", return_value=month_days):
             html = self._search(view_mode="month", travel_date="", travel_month=label)
-        self.assertIn("Seguir precio", html)
+        self.assertIn("Seguir esta ruta durante el mes", html)
         self.assertIn("Otras webs desde $76.029", html)
         self.assertIn("Precio visto en otras webs; puede variar.", html)
         self.assertNotIn("hace ", html)

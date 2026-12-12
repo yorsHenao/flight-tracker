@@ -82,7 +82,7 @@ class GuestModeTest(unittest.TestCase):
         self.assertIn("$150.000", html)
         self.assertNotIn("$400.000", html)
         self.assertIn("Comprar", html)
-        self.assertIn("Crear cuenta para seguir este precio", html)
+        self.assertIn("Crear cuenta para seguir esta ruta", html)
         self.assertNotIn("Los precios se ven sin cuenta", html)
         self.assertNotIn("código de invitación", html)
         self.assertNotIn("Activar seguimiento", html)
@@ -172,7 +172,7 @@ class GuestModeTest(unittest.TestCase):
         self.assertEqual(html.count('class="calendar-cell'), 2)
         self.assertIn("Comprar →", html)
         self.assertIn("https://example.com/otro-dia", html)
-        self.assertIn("Crear cuenta para seguir este precio", html)
+        self.assertIn("Crear cuenta para seguir esta ruta", html)
         self.assertNotIn("código de invitación", html)
         self.assertNotIn("Los precios se ven sin cuenta", html)
         self.assertIn("Día más barato", html)
@@ -235,8 +235,9 @@ class LoggedInPreviewTest(unittest.TestCase):
             html = self.client.get("/").get_data(as_text=True)
         self.assertIn("Comprar →", html)
         self.assertIn('href="https://example.com/Wingo"', html)
-        self.assertIn("Seguir precio", html)
-        self.assertIn("Compra ahora o sigue el precio y te avisamos si baja.", html)
+        self.assertIn("Seguir esta ruta", html)
+        self.assertEqual(html.count('class="btn-follow"'), 1)
+        self.assertIn("Compra ahora o sigue la ruta y te avisamos cuando baje el precio más bajo.", html)
         self.assertNotIn("no guarda la ruta", html)
         self.assertNotIn("no inicia un seguimiento", html)
         self.assertIn('action="/searches/create"', html)
@@ -248,6 +249,70 @@ class LoggedInPreviewTest(unittest.TestCase):
             stored = s.get("search_preview")
         self.assertNotIn("monthly", stored)
         self.assertNotIn("offers", stored)
+
+    def test_month_preview_has_one_route_level_follow_action(self):
+        travel_day = datetime.now() + timedelta(days=40)
+        month_label = travel_day.strftime("%m-%Y")
+        month_offer = {
+            "flight_date": travel_day.strftime("%Y-%m-%d"),
+            "day_number": travel_day.day,
+            "weekday_name": "Lun",
+            "price": 180000.0,
+            "currency": "COP",
+            "is_direct": True,
+            "stops_count": 0,
+            "layover_info": "Directo",
+            "provider_id": "google_flights",
+            "provider_name": "Google Flights",
+            "airline": "Wingo",
+            "deep_link": "https://example.com/month-low",
+        }
+        with mock.patch.object(app_module, "search_flights_for_date") as date_search, \
+             mock.patch.object(app_module, "generate_monthly_calendar_offers", return_value=[month_offer]):
+            response = self.client.post("/searches/preview", data={
+                "csrf_token": TOKEN, "origin": "Bogotá, Colombia (BOG)",
+                "destination": "Cali, Colombia (CLO)", "view_mode": "month",
+                "travel_date": "", "travel_month": month_label, "stop_filter": "direct",
+                "tracking_days": "15",
+            })
+            self.assertEqual(response.status_code, 302)
+            html = self.client.get("/").get_data(as_text=True)
+        date_search.assert_not_called()
+        self.assertIn("Seguir esta ruta durante el mes", html)
+        self.assertEqual(html.count('class="btn-follow"'), 1)
+        self.assertNotIn("Seguir precio", html)
+
+        with mock.patch.object(app_module, "run_check_for_search", return_value={}) as check:
+            response = self.client.post("/searches/create", data={
+                "csrf_token": TOKEN, "origin": "Bogotá, Colombia (BOG)",
+                "destination": "Cali, Colombia (CLO)", "view_mode": "month",
+                "travel_date": "", "travel_month": month_label, "stop_filter": "direct",
+                "tracking_days": "15",
+            })
+        self.assertEqual(response.status_code, 302)
+        check.assert_called_once()
+        conn = get_connection(config.DB_PATH)
+        try:
+            rows = conn.execute(
+                "SELECT * FROM searches WHERE user_id = ?", (self.user["id"],)
+            ).fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["travel_date"], "")
+        self.assertEqual(rows[0]["travel_month"], travel_day.strftime("%Y-%m"))
+        with mock.patch.object(app_module, "run_check_for_search") as duplicate_check:
+            response = self.client.post("/searches/create", data={
+                "csrf_token": TOKEN, "origin": "Bogotá, Colombia (BOG)",
+                "destination": "Cali, Colombia (CLO)", "view_mode": "month",
+                "travel_date": "", "travel_month": month_label, "stop_filter": "direct",
+                "tracking_days": "15",
+            })
+        self.assertEqual(response.status_code, 302)
+        duplicate_check.assert_not_called()
+        with self.client.session_transaction() as sess:
+            flashes = sess.get("_flashes", [])
+        self.assertTrue(any("para ese mes" in message for _, message in flashes))
 
     def test_follow_tracks_exact_date_not_cheaper_month_day(self):
         exact = {

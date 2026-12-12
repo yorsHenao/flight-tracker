@@ -5,6 +5,7 @@ Mis Vuelos busca vuelos por fecha exacta o por mes y, para usuarios registrados,
 ## Decisiones (diciembre 2026)
 
 - El precio en vivo de Google es el principal y el único que se usa para alertas, seguimiento y enlace de compra.
+- El seguimiento por fecha exacta compara solo las ofertas de esa fecha; el seguimiento mensual compara el mínimo de Google Flights de todos los días consultados y notifica solo esa oferta.
 - Travelpayouts es un caché de Aviasales (de 2 a 7 días, con huecos). Si hay token, se muestra solo una línea gris tenue «Otras webs desde $X», y solo cuando es estrictamente menor que el mínimo de Google de esa pantalla (el día más barato del mes, o el vuelo más barato de la fecha exacta). No se muestra la antigüedad. Texto de ayuda: «Precio visto en otras webs; puede variar.» Enlaza a Aviasales. Casi nunca aparece.
 - Tarifas de agencia como la de eDreams a $76.029 (JetSMART, 23-12-2026) no se pueden traer: Kiwi Tequila cerró, el self-service de Amadeus ya no existe, la API de Skyscanner es solo para socios y su página bloquea programas. La búsqueda en vivo de Aviasales pide aprobación, y Yors decidió no solicitarla.
 - En la interfaz se ve solo la aerolínea («Wingo», «15-12-2026 · Wingo»). El número de vuelo sigue en los datos, el enlace de compra y el correo.

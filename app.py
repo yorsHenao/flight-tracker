@@ -367,18 +367,13 @@ def dashboard():
     )
 
 
-def _validate_search_input(data, guest: bool = False, require_exact_date: bool = False) -> dict:
+def _validate_search_input(data, guest: bool = False) -> dict:
     """Valida y resuelve los datos de una ruta en el servidor (nunca confía en el cliente)."""
     origin_clean = validate_location(data.get("origin", ""), "Ciudad o país de salida")
     dest_clean = validate_location(data.get("destination", ""), "Ciudad o país de destino")
     view_mode = validate_view_mode(data.get("view_mode", "date"))
-    if require_exact_date:
-        if not str(data.get("travel_date") or "").strip():
-            raise ValidationError("Para seguir un precio elige un día concreto.")
-        view_mode = "date"
-        travel_date, travel_month = validate_date_and_month(data.get("travel_date", ""), data.get("travel_month", ""))
-    elif view_mode == "month":
-        # El mes solo se muestra. No se finge un día 15 para vigilarlo.
+    if view_mode == "month":
+        # No se inventa una fecha para el seguimiento mensual.
         travel_date = ""
         travel_month = validate_travel_month(data.get("travel_month", ""))
     else:
@@ -596,7 +591,7 @@ def add_search():
 
     data = request.get_json(silent=True) if request.is_json else request.form
     try:
-        v = _validate_search_input(data or {}, require_exact_date=True)
+        v = _validate_search_input(data or {})
     except (ValidationError, LocationNotFound) as exc:
         if _wants_json():
             return jsonify({"ok": False, "error": str(exc)}), 400
@@ -607,10 +602,13 @@ def add_search():
     with _create_lock:
         duplicate = find_duplicate_search(
             session["user_id"], orig_resolved["primary"], dest_resolved["primary"],
-            v["travel_date"], v["stop_filter"],
+            v["travel_date"], v["travel_month"], v["stop_filter"],
         )
         if duplicate:
-            msg = "Ya estás siguiendo esta ruta para esa fecha."
+            msg = (
+                "Ya estás siguiendo esta ruta para ese mes."
+                if not v["travel_date"] else "Ya estás siguiendo esta ruta para esa fecha."
+            )
             if _wants_json():
                 return jsonify({"ok": False, "error": msg}), 409
             flash(msg, "error")
@@ -724,14 +722,16 @@ def simulate_price_drop(search_id: int):
     previous_best = float(s["best_price"]) if s.get("best_price") else None
     seed = f"drop-{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
-    date_offers = search_flights_for_date(
-        origin_input=s["origin_input"],
-        destination_input=s["destination_input"],
-        flight_date=s["travel_date"],
-        stop_filter=s["stop_filter"],
-        jitter_seed=seed,
-        attempt_live=False,
-    )
+    date_offers = []
+    if s.get("travel_date"):
+        date_offers = search_flights_for_date(
+            origin_input=s["origin_input"],
+            destination_input=s["destination_input"],
+            flight_date=s["travel_date"],
+            stop_filter=s["stop_filter"],
+            jitter_seed=seed,
+            attempt_live=False,
+        )
     monthly_offers = generate_monthly_calendar_offers(
         origin_input=s["origin_input"],
         destination_input=s["destination_input"],
@@ -740,11 +740,13 @@ def simulate_price_drop(search_id: int):
         jitter_seed=seed,
     )
 
-    if date_offers:
-        baseline = min(previous_best or date_offers[0]["price"], date_offers[0]["price"])
+    offers_to_discount = date_offers if s.get("travel_date") else monthly_offers
+    if offers_to_discount:
+        offers_to_discount.sort(key=lambda offer: offer["price"])
+        baseline = min(previous_best or offers_to_discount[0]["price"], offers_to_discount[0]["price"])
         discounted = max(65_000.0, float(round((baseline * 0.88) / 1000) * 1000))
-        date_offers[0]["price"] = discounted
-        date_offers.sort(key=lambda x: x["price"])
+        offers_to_discount[0]["price"] = discounted
+        offers_to_discount.sort(key=lambda offer: offer["price"])
 
     summary = save_search_results(
         search_id=search_id,
